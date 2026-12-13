@@ -92,10 +92,18 @@ input,select{border:1px solid var(--line);border-radius:10px;padding:10px 12px;f
 @media(max-width:760px){nav.side{max-width:none;flex-direction:row;overflow-x:auto;padding:10px;gap:4px;align-items:center}
   .brand,.sep{display:none}.who{margin:0 0 0 auto;padding:0 6px;white-space:nowrap}.who span{display:none}nav.side button{white-space:nowrap}
   main{padding:16px 12px 40px}.cards,.cards.c4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* botão para esconder/mostrar o menu lateral */
+#tgMenu{position:fixed;top:10px;left:10px;z-index:50;width:34px;height:34px;border-radius:8px;border:0;background:var(--navy2);color:#fff;font-size:18px;line-height:1;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+#tgMenu:hover{background:var(--lime);color:var(--navy)}
+nav.side{padding-top:52px}
+body.semMenu nav.side{display:none}
+body.semMenu main, body.semMenu .main{padding-left:56px}
+@media(max-width:760px){#tgMenu{display:none}nav.side{padding-top:10px}body.semMenu nav.side{display:flex}body.semMenu main,body.semMenu .main{padding-left:12px}}
 </style>
 </head>
 <body>
 <div class="app">
+  <button id="tgMenu" class="hide" title="Esconder/mostrar menu" aria-label="Esconder ou mostrar o menu">☰</button>
   <nav class="side hide" id="nav" aria-label="Menu principal">
     <div class="brand"><div class="stripes"><span></span><span></span><span></span></div><div><div class="mark">Descargas</div><div class="brsub">Controle de descarga</div></div></div>
     <button data-v="painel" class="on">Painel</button>
@@ -330,6 +338,10 @@ async function lerPlanilha(file){ await xlsx(); const wb = XLSX.read(await file.
   return wb.SheetNames.map(n => ({nome:n, linhas: XLSX.utils.sheet_to_json(wb.Sheets[n], {raw:true, defval:""})})); }
 const achaCol = Logica.achaCol;
 
+
+/* esconder/mostrar menu lateral (fica salvo neste computador) */
+if (S.get("dsc2.semMenu") === "1") document.body.classList.add("semMenu");
+$("#tgMenu").onclick = () => { const x = document.body.classList.toggle("semMenu"); S.set("dsc2.semMenu", x ? "1" : ""); if (D && view === "painel") renderPainel(); };
 /* ============================ estado ============================ */
 let D = null, cred = null, view = "painel", fil = "", abertas = new Set(), cadTipo = "veic";
 try { cred = JSON.parse(S.get("dsc2.cred") || "null"); if (cred && !cred.h) cred = null; } catch(e){}
@@ -343,14 +355,14 @@ async function load(silent){
   try { if (!cred) return lock();
     D = await api("getData", cred);
     $("#meNome").textContent = D.eu; $("#mePerfil").textContent = D.admin ? "· administrador" : "· operador";
-    $("#nav").classList.remove("hide"); $$(".adm").forEach(e => e.classList.toggle("hide", !D.admin));
+    $("#nav").classList.remove("hide"); $("#tgMenu").classList.remove("hide"); $$(".adm").forEach(e => e.classList.toggle("hide", !D.admin));
     if ($("#v-lock").classList.contains("on")) show(S.get("dsc2.view") || "painel");
     render();
   } catch(e){ if (/PIN/.test(msg(e))) { const t = !!cred; cred = null; S.set("dsc2.cred",""); lock(); if (t) toast("Nome ou PIN inválido", true); }
     else if (!silent) toast("Erro ao carregar: " + msg(e), true); }
 }
 let primeiro = false;
-async function lock(){ D = null; show("lock"); $("#nav").classList.add("hide");
+async function lock(){ D = null; show("lock"); $("#nav").classList.add("hide"); $("#tgMenu").classList.add("hide");
   try { const eq = await api("getEquipe"), u = S.get("dsc2.ultimo");
     primeiro = IS_LOCAL && !eq.length; $("#lPrim").classList.toggle("hide", !primeiro); $("#lNome").classList.toggle("hide", primeiro); $("#lNovo").classList.toggle("hide", !primeiro);
     $("#lOk").textContent = primeiro ? "Criar administrador e entrar" : "Entrar";
