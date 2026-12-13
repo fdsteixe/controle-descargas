@@ -234,7 +234,7 @@ function atualizarPainel(wb: ExcelScript.Workbook, tabela: ExcelScript.Table, ag
   const gCli = agrupar(comTempo, e => e.cliente, meta);
   const rank = gCli.filter(g => g.n >= minEnt).sort((a, b) => media(b.medidas) - media(a.medidas)).slice(0, 15);
   let ini = r;
-  r = bloco(ws, r, `Clientes que mais demoram na descarga (média por entrega, mínimo ${minEnt} entregas)`, cabGrupo("Cliente"), rank.map(linhaGrupo), fmtGrupo, meta);
+  r = bloco(ws, r, `Clientes que mais demoram na descarga (média por entrega, mínimo ${minEnt} entregas)`, cabGrupo("Cliente"), rank.map(g => linhaGrupo(g)), fmtGrupo, meta);
   if (rank.length) graficos.push({ titulo: "Clientes que mais demoram (média em horas)", tipo: ExcelScript.ChartType.barClustered, linha: ini + 2, n: Math.min(10, rank.length) });
 
   const tot = gCli.slice().sort((a, b) => b.total - a.total).slice(0, 10);
@@ -253,11 +253,11 @@ function atualizarPainel(wb: ExcelScript.Workbook, tabela: ExcelScript.Table, ag
   const porMedia = (l: Grupo[]) => l.sort((a, b) => media(b.medidas) - media(a.medidas));
   ini = r;
   const gGer = porMedia(agrupar(comTempo, e => e.gerente || "(sem gerente)", meta));
-  r = bloco(ws, r, "Por gerente (do cliente)", cabGrupo("Gerente"), gGer.map(linhaGrupo), fmtGrupo, meta);
+  r = bloco(ws, r, "Por gerente (do cliente)", cabGrupo("Gerente"), gGer.map(g => linhaGrupo(g)), fmtGrupo, meta);
   if (gGer.length) graficos.push({ titulo: "Tempo médio por gerente (h)", tipo: ExcelScript.ChartType.barClustered, linha: ini + 2, n: Math.min(12, gGer.length) });
-  r = bloco(ws, r, "Por negócio", cabGrupo("Negócio"), porMedia(agrupar(comTempo, e => e.negocio || "(sem negócio)", meta)).map(linhaGrupo), fmtGrupo, meta);
-  r = bloco(ws, r, "Por transportadora", cabGrupo("Transportadora"), porMedia(agrupar(comTempo, e => e.transp || "(sem transportadora)", meta)).slice(0, 15).map(linhaGrupo), fmtGrupo, meta);
-  r = bloco(ws, r, "Por tipo de veículo", cabGrupo("Tipo de veículo"), porMedia(agrupar(comTempo, e => e.tipo || "(sem tipo)", meta)).map(linhaGrupo), fmtGrupo, meta);
+  r = bloco(ws, r, "Por negócio", cabGrupo("Negócio"), porMedia(agrupar(comTempo, e => e.negocio || "(sem negócio)", meta)).map(g => linhaGrupo(g)), fmtGrupo, meta);
+  r = bloco(ws, r, "Por transportadora", cabGrupo("Transportadora"), porMedia(agrupar(comTempo, e => e.transp || "(sem transportadora)", meta)).slice(0, 15).map(g => linhaGrupo(g)), fmtGrupo, meta);
+  r = bloco(ws, r, "Por tipo de veículo", cabGrupo("Tipo de veículo"), porMedia(agrupar(comTempo, e => e.tipo || "(sem tipo)", meta)).map(g => linhaGrupo(g)), fmtGrupo, meta);
 
   const SEM = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
   const gDia = agrupar(comTempo, e => SEM[diaSemana(e.chegada)], meta);
