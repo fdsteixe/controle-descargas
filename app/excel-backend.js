@@ -289,7 +289,13 @@ const ExcelBackend = (() => {
           if (fin.has(vg) && !iv[vg]) { o.jaFinalizadas++; continue; }
           const cls = (t.clientes || []).map(c => { const ger = mSup[N(c.supervisor)] || "", neg = mIt[N(c.item)] || "";
             if (!ger) o.pend.ger++; if (!neg) o.pend.neg++; return {...c, ger, neg}; });
-          const negs = uniq(cls.map(c => c.neg).filter(Boolean)), gers = uniq(cls.map(c => c.ger).filter(Boolean));
+          /* principal = negócio e gerente de MAIOR PESO da carga inteira (somando os itens); vem em 1º na lista */
+          const pN = {}, pG = {}, soma = (m, k, kg) => { if (k) m[k] = (m[k] || 0) + (Number(kg) || 0); };
+          cls.forEach(c => { if (c.pItens) c.pItens.forEach(([it, kg]) => soma(pN, mIt[N(it)], kg)); else soma(pN, c.neg, c.peso);
+            if (c.pSups) c.pSups.forEach(([sp, kg]) => soma(pG, mSup[N(sp)], kg)); else soma(pG, c.ger, c.peso); });
+          const prin = (m, l) => { const k = Object.keys(m).sort((a, b) => m[b] - m[a])[0]; return k ? uniq([k].concat(l)) : l; };
+          const negs = prin(pN, uniq(cls.map(c => c.neg).filter(Boolean))), gers = prin(pG, uniq(cls.map(c => c.ger).filter(Boolean)));
+          const mesmo = (a, b) => a.length === b.length && a.every(x => b.some(y => N(y) === N(x)));
           const placa = T(String(t.placa || "").toUpperCase(), 12), vi = placa ? mV[N(placa)] : null;
           if (!placa) o.pend.semPlaca++; else if (!vi) o.pend.placa++;
           const transp = T((vi && vi[1]) || t.transp, 80); if (!transp || !mT.has(N(transp))) o.pend.transp++;
@@ -302,8 +308,8 @@ const ExcelBackend = (() => {
             await W.por("tViagens", v._i, 9, [v.nf1, v.nf2, v.nfs, v.kg, ser(v.ini), ser(v.atu)]);
             if (!v.pl && placa) { v.pl = placa; v.tp = (vi && vi[0]) || ""; await W.por("tViagens", v._i, 1, [v.pl, v.tp]); }
             if (!v.tr && transp) { v.tr = transp; await W.por("tViagens", v._i, 3, [v.tr]); }
-            if (!v.negs.length && negs.length) { v.negs = negs; await W.por("tViagens", v._i, 5, [negs.join(" / ")]); }
-            if (!v.gers.length && gers.length) { v.gers = gers; await W.por("tViagens", v._i, 6, [gers.join(" / ")]); }
+            if ((!v.negs.length || (mesmo(v.negs, negs) && N(v.negs[0]) !== N(negs[0]))) && negs.length) { v.negs = negs; await W.por("tViagens", v._i, 5, [negs.join(" / ")]); }
+            if ((!v.gers.length || (mesmo(v.gers, gers) && N(v.gers[0]) !== N(gers[0]))) && gers.length) { v.gers = gers; await W.por("tViagens", v._i, 6, [gers.join(" / ")]); }
             o.atualizadas++;
           } else if (!v) {
             v = iv[vg] = {v:vg, pl:placa, tp:(vi && vi[0]) || "", tr:transp, op:T(t.operador,60), negs, gers, st:"Em rota", stManual:false,

@@ -65,7 +65,12 @@ const espera = async (p, re) => { try { await p; } catch(e) { assert.match(e.mes
   if (difGer.length) console.log("   ex. gerente:", JSON.stringify(difGer.slice(0,3)));
   console.log("   pendências:", JSON.stringify(r1.pend), "· gerentes no cadastro:", D.listas.ger.length, "· negócios:", D.listas.neg.map(x => x[0]).join(", "));
 
-  // complemento tem prioridade sobre a aba-base
+  // negócio/gerente principal = maior peso da carga inteira (1º da lista)
+  { let ruins = 0; D.viagens.forEach(v => { const ls = base.linhas.filter(l => String(l["Identificador"]) === v.v), pn = {};
+      ls.forEach(l => { const n = Logica.norm(l["NEGÓCIO"]); if (n) pn[n] = (pn[n] || 0) + (Number(l["Peso líquido"]) || 0); });
+      const top = Object.keys(pn).sort((a,b) => pn[b] - pn[a])[0]; if (top && Logica.norm(v.negs[0]) !== top) ruins++; });
+    assert.strictEqual(ruins, 0); passo("negócio principal (1º da lista) = negócio de maior peso da carga em todas as viagens"); }
+    // complemento tem prioridade sobre a aba-base
   const cx = vx.cls[0];
   await B.saveCad(cred, "sup", {Supervisor: base.linhas.find(l => String(l["Identificador"]) === vx.v)["Supervisor"], Gerente:"GERENTE COMPLEMENTO"}, "");
   D = await B.getData(cred); assert.strictEqual(D.viagens.find(x => x.v === vx.v).cls.find(c => c.k === cx.k).ger, "GERENTE COMPLEMENTO");

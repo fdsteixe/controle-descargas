@@ -209,8 +209,8 @@ input,select{border:1px solid var(--line);border-radius:10px;padding:10px 12px;f
     <div class="fld" style="flex:2 1 220px"><label for="eTr">Transportadora</label><input id="eTr" list="dlTr"></div></div>
   <div class="warn hide" id="eAv" style="gap:8px"></div>
   <div class="fld"><label for="eSt">Status</label><select id="eSt"></select></div>
-  <div class="fld"><label>Negócio <span class="sm">(pode marcar mais de um)</span></label><div class="picks" id="eNeg"></div></div>
-  <div class="fld"><label>Gerente <span class="sm">(pode marcar mais de um)</span></label><input id="eGq" placeholder="Filtrar gerentes…" style="width:100%;margin-bottom:6px"><div class="picks" id="eGer"></div></div>
+  <div class="fld"><label>Negócio <span class="sm">(pode marcar mais de um · o 1º é o de maior peso e é o que conta no Resumo)</span></label><div class="picks" id="eNeg"></div></div>
+  <div class="fld"><label>Gerente <span class="sm">(pode marcar mais de um · o 1º é o de maior peso e é o que conta no Resumo)</span></label><input id="eGq" placeholder="Filtrar gerentes…" style="width:100%;margin-bottom:6px"><div class="picks" id="eGer"></div></div>
   <div class="row"><button class="btn gh" id="eNo" style="flex:1">Voltar</button><button class="btn pri" id="eOk" style="flex:1">Salvar viagem</button></div>
   <datalist id="dlPl"></datalist><datalist id="dlTr"></datalist>
 </div></div>
@@ -510,7 +510,9 @@ function aguardandoRes(){
   D.listas.neg.forEach(x => { if (x[1]) dirNeg[norm(x[0])] = x[1]; }); D.listas.ger.forEach(x => { if (x[1]) dirGer[norm(x[0])] = x[1]; if (x[2]) gerNeg[norm(x[0])] = x[2]; });
   const out = [];
   D.viagens.forEach(v => v.cls.filter(c => c.chg && !c.sai).sort((a,b) => a.chg - b.chg).slice(0,1).forEach(c => {
-    Logica.paresResumo(v, c, gerNeg).forEach(p => out.push({vg:v.v, neg:p.neg, ger:p.ger, dir: dirNeg[norm(p.neg)] || dirGer[norm(p.ger)] || "SEM DIRETOR", h:(t - c.chg)/36e5})); }));
+    /* cada veículo conta 1 vez: negócio e gerente de MAIOR PESO da carga (1º da lista da viagem) */
+    const neg = v.negs[0] || c.neg, ger = v.gers[0] || c.ger;
+    out.push({vg:v.v, neg, ger, dir: dirNeg[norm(neg)] || dirGer[norm(ger)] || "SEM DIRETOR", h:(t - c.chg)/36e5}); }));
   return out;
 }
 /* cada veículo conta 1 vez em cada linha (ex.: 2 gerentes do mesmo diretor = 1 para o diretor) */
@@ -528,7 +530,7 @@ function resumoDados(){ const ag = aguardandoRes(), ord = (a,b) => String(a.neg)
   return {ag, neg: agrupa(ag, r => ({id:r.neg, neg:r.neg})).sort(ord), dir: agrupa(ag, r => ({id:r.neg+"|"+r.dir, neg:r.neg, nome:r.dir})).sort(ord),
     ger: agrupa(ag, r => ({id:r.neg+"|"+r.ger, neg:r.neg, nome:r.ger})).sort(ord), tot: agrupa(ag, () => ({id:"t"}))[0], nv: new Set(ag.map(r => r.vg)).size}; }
 function renderResumo(){ const R = resumoDados();
-  $("#rLead").textContent = `Veículos aguardando descarga agora, pelo tempo de espera no cliente · ${fmt(Date.now())} · 0 DIA = menos de 24h · cada veículo conta 1 vez em cada linha; se a viagem tem 2 negócios/gerentes no cliente, aparece nos dois · Total Geral = veículos distintos`;
+  $("#rLead").textContent = `Veículos aguardando descarga agora, pelo tempo de espera no cliente · ${fmt(Date.now())} · 0 DIA = menos de 24h · cada veículo conta 1 vez, no negócio e no gerente de maior peso da carga`;
   $("#rTabs").innerHTML = R.ag.length ? tabelaRes("TOTAL POR NEGÓCIO", null, R.neg, R.tot) + tabelaRes("POR DIRETOR", "DIRETOR", R.dir) + tabelaRes("POR GERENTE", "GERENTE", R.ger) : `<div class="box empty">Nenhum veículo aguardando descarga agora 👍</div>`; }
 $("#rWa").onclick = () => { const R = resumoDados(); let t = `📊 *PENDENTES DE DESCARGA — ${fmt(Date.now())}*\nTotal: *${R.nv}* veículo(s)\n`;
   const bl = (tit, ls) => { t += `\n*${tit}*\n`; let n0 = null; ls.forEach(g => { if (g.neg !== n0) { t += `_${g.neg}_\n`; n0 = g.neg; }

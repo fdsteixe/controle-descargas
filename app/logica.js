@@ -21,13 +21,15 @@ const Logica = (() => {
       const nf = String(val(l,"nf") ?? "").trim(), kgv = Number(val(l,"peso")) || 0; t.peso += kgv;
       if (nf) { t.nfs.add(nf); const n = nfNum(nf); if (n != null) { if (t.nfMin == null || n < t.nfMin.n) t.nfMin = {n, s:nf}; if (t.nfMax == null || n > t.nfMax.n) t.nfMax = {n, s:nf}; } }
       const ck = c.toUpperCase(); let q = t.cls[ck];
-      if (!q) { q = t.cls[ck] = {cliente:c, seq:t.ord.length + 1, nfs:new Set(), peso:0, mx:-1, supervisor:"", item:""}; t.ord.push(ck); }
+      if (!q) { q = t.cls[ck] = {cliente:c, seq:t.ord.length + 1, nfs:new Set(), peso:0, mx:-1, supervisor:"", item:"", pIt:{}, pSup:{}}; t.ord.push(ck); }
       q.peso += kgv; if (nf) q.nfs.add(nf);
+      const it = String(val(l,"item") ?? "").trim(), sp = String(val(l,"supervisor") ?? "").trim();
+      if (it) q.pIt[it] = (q.pIt[it] || 0) + kgv; if (sp) q.pSup[sp] = (q.pSup[sp] || 0) + kgv;
       if (kgv > q.mx) { q.mx = kgv; q.supervisor = String(val(l,"supervisor") ?? "").trim(); q.item = String(val(l,"item") ?? "").trim(); }
     });
     const ts = ordem.map(v => T[v]).map(t => { if (!t.placa) semPlaca++; return t; }).map(t => ({viagem:t.viagem, placa:t.placa, transp:t.transp, operador:t.operador, inicio:t.inicio,
       nf1: t.nfMin ? t.nfMin.s : "", nf2: t.nfMax ? t.nfMax.s : "", nfs:t.nfs.size, peso:Math.round(t.peso*100)/100,
-      clientes: t.ord.map(k => { const q = t.cls[k]; return {cliente:q.cliente, seq:q.seq, nfs:q.nfs.size, peso:Math.round(q.peso*100)/100, supervisor:q.supervisor, item:q.item}; })}));
+      clientes: t.ord.map(k => { const q = t.cls[k]; return {cliente:q.cliente, seq:q.seq, nfs:q.nfs.size, peso:Math.round(q.peso*100)/100, supervisor:q.supervisor, item:q.item, pItens:Object.entries(q.pIt), pSups:Object.entries(q.pSup)}; })}));
     return {ts, info:{linhas:linhas.length, semPlaca}, col};
   }
   /** posição do nome achado na lista de sinônimos (0 = nome preferido) */
@@ -53,25 +55,6 @@ const Logica = (() => {
       if (!best || n > best.n || (n === best.n && nota < best.nota)) best = {a, n, nota}; }
     return best && best.a;
   }
-  /** Resumo: pares negócio/gerente em que o veículo parado no cliente c conta.
-      Considera só os negócios/gerentes do cliente onde o veículo está parado (ou acrescentados à mão no ✎).
-      Só 1 negócio e 1 gerente → 1 par. Vários → 1 par por gerente
-      (negócio do gerente: o dos clientes da viagem com esse gerente, senão o da ESTRUTURA COMERCIAL) + negócios que sobrarem.
-      gerNeg = {GERENTE_NORMALIZADO: negócio} */
-  function paresResumo(v, c, gerNeg){
-    const acha = (l, x) => l.find(y => norm(y) === norm(x)), outros = (campo, x) => v.cls.some(y => y !== c && norm(y[campo]) === norm(x));
-    /* só vale para este cliente o que é dele ou o que foi acrescentado à mão (não é de outro cliente da viagem) */
-    const so = (l, campo) => { const f = l.filter(x => norm(x) === norm(c[campo]) || !outros(campo, x)); return f.length ? f : l.slice(0, 1); };
-    const negs = so(v.negs || [], "neg"), gers = so(v.gers || [], "ger");
-    if (negs.length <= 1 && gers.length <= 1) return [{neg: negs.length ? (acha(negs, c.neg) || negs[0]) : c.neg, ger: gers.length ? (acha(gers, c.ger) || gers[0]) : c.ger}];
-    const pares = [];
-    gers.forEach(g => { const cg = v.cls.find(x => norm(x.ger) === norm(g) && acha(negs, x.neg));
-      const ng = (cg && cg.neg) || gerNeg[norm(g)] || "";
-      const neg = acha(negs, ng) || (norm(c.ger) === norm(g) && acha(negs, c.neg)) || negs[0] || c.neg;
-      pares.push({neg, ger:g}); });
-    negs.forEach(n => { if (!pares.some(p => norm(p.neg) === norm(n))) pares.push({neg:n, ger: norm(c.neg) === norm(n) && (!gers.length || acha(gers, c.ger)) ? (acha(gers, c.ger) || c.ger) : (gers[0] || c.ger)}); });
-    const vis = new Set(); return pares.filter(p => { const k = norm(p.neg) + "|" + norm(p.ger); if (vis.has(k)) return false; vis.add(k); return true; });
-  }
-  return {MAPA, achaCol, agruparBase, norm, linhasCadastro, abaBase, paresResumo};
+  return {MAPA, achaCol, agruparBase, norm, linhasCadastro, abaBase};
 })();
 if (typeof module !== "undefined") module.exports = {Logica};
