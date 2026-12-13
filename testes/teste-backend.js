@@ -9,8 +9,11 @@ if (process.env.MODELO) { const wm = XLSX0.read(require("fs").readFileSync(proce
   for (const n in abasBase) abasBase[n] = XLSX0.utils.sheet_to_json(wm.Sheets[n], {header:1, raw:true, defval:""});
   tabelas = Object.entries(B0.SCH).map(([n, sc]) => { const g = XLSX0.utils.sheet_to_json(wm.Sheets[sc.aba], {header:1, raw:true, defval:""});
     assert.deepStrictEqual(g[0], sc.cols, "cabeçalho da aba " + sc.aba); return [n, sc.aba, sc.cols, g.slice(1)]; }); }
-const M = criarExcel(abasBase, tabelas); global.Excel = M.Excel;
-const {ExcelBackend: B} = require("../app/excel-backend.js");
+// GAS=1: testa o web app do Google (google/dist) com o Planilhas Google simulado
+let M, B;
+if (process.env.GAS) { const G = require("./mock-sheets").carregarGas(require("path").join(__dirname, "../google/dist"), abasBase); B = G.B;
+  M = {ops: G.M.ops, wb:{get tabs(){ const o = {}; G.M.abas.forEach(a => o[a.getName()] = {name:a.getName(), rows:{length: Math.max(0, a.getLastRow() - 1)}}); return o; }}}; }
+else { M = criarExcel(abasBase, tabelas); global.Excel = M.Excel; B = require("../app/excel-backend.js").ExcelBackend; }
 const {Logica} = require("../app/logica.js");
 const XLSX = require("../app/lib/xlsx.full.min.js");
 const arq = process.argv[2];
