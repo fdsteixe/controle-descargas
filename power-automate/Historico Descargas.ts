@@ -306,7 +306,7 @@ function criarPainel(wb: ExcelScript.Workbook): ExcelScript.Worksheet {
   ws.getRange("B1").setValues([["Painel de Descargas — tempo de espera nos clientes"]]);
   const t = ws.getRange("B1").getFormat().getFont(); t.setBold(true); t.setSize(18); t.setColor(AZUL);
   ws.getRange("B2").getFormat().getFont().setItalic(true);
-  ws.getRange("B3:I3").setValues([["Período De:", "", "Até:", "", "Meta (horas):", 4, "Mín. entregas no ranking:", 2]]);
+  ws.getRange("B3:I3").setValues([["Período De:", "", "Até:", "", "Meta (horas):", 4, "Mín. entregas:", 2]]);
   ws.getRange("C3").setNumberFormat("dd/mm/yyyy"); ws.getRange("E3").setNumberFormat("dd/mm/yyyy");
   ["C3", "E3", "G3", "I3"].forEach(a => { const f = ws.getRange(a).getFormat(); f.getFill().setColor("#FFF4CC"); f.getFont().setBold(true); });
   ws.getRange("B3:I3").getFormat().setHorizontalAlignment(ExcelScript.HorizontalAlignment.center);
@@ -322,8 +322,9 @@ function bloco(ws: ExcelScript.Worksheet, r: number, titulo: string, cab: Valor[
   tt.getFormat().getFont().setBold(true); tt.getFormat().getFont().setSize(13); tt.getFormat().getFont().setColor(AZUL);
   const h = ws.getRangeByIndexes(r + 1, 1, 1, cab.length); h.setValues([cab]); cabecalho(h);
   if (!linhas.length) { ws.getRangeByIndexes(r + 2, 1, 1, 1).setValues([["Sem dados no período"]]); ws.getRangeByIndexes(r + 2, 1, 1, 1).getFormat().getFont().setItalic(true); return r + 4; }
-  ws.getRangeByIndexes(r + 2, 1, linhas.length, cab.length).setValues(linhas);
+  // formato antes do valor: assim "21/09" fica texto e não vira data
   fmts.forEach((f, i) => ws.getRangeByIndexes(r + 2, 1 + i, linhas.length, 1).setNumberFormat(f));
+  ws.getRangeByIndexes(r + 2, 1, linhas.length, cab.length).setValues(linhas);
   linhas.forEach((l, i) => { if (i % 2) ws.getRangeByIndexes(r + 2 + i, 1, 1, cab.length).getFormat().getFill().setColor(CINZA); });
   if (colMedia >= 0) linhas.forEach((l, i) => { const v = l[colMedia]; if (typeof v === "number" && v >= meta) ws.getRangeByIndexes(r + 2 + i, 1 + colMedia, 1, 1).getFormat().getFont().setColor(VERMELHO); });
   return r + 2 + linhas.length + 2;
