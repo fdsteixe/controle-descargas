@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle de Descargas — teste</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<style>
+  body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:#EEF1F4;color:#10192F}
+  header{background:#1B2952;color:#fff;padding:14px 16px;font-weight:600;letter-spacing:.5px}
+  header span{color:#7CC242}
+  main{padding:16px}
+  button{width:100%;padding:12px;border:0;border-radius:6px;background:#7CC242;color:#10192F;font-size:16px;font-weight:700;cursor:pointer}
+  button:disabled{background:#b9c2cc;cursor:default}
+  #status{margin-top:14px;padding:10px;border-radius:6px;background:#fff;border-left:4px solid #29ABE2;font-size:13px;white-space:pre-wrap}
+  .ok{border-left-color:#7CC242 !important}.erro{border-left-color:#d9534f !important}
+</style>
+</head>
+<body>
+<header>Controle de <span>Descargas</span> · teste</header>
+<main>
+  <button id="btn" disabled>Escrever OK na célula A1</button>
+  <div id="status">Carregando o Office…</div>
+</main>
+<script>
+  const st = document.getElementById('status'), btn = document.getElementById('btn');
+  function msg(t, cls){ st.textContent = t; st.className = cls || ''; }
+
+  Office.onReady(function(info){
+    if (info.host !== Office.HostType.Excel) { msg('Abra esta página dentro do Excel (Suplementos).', 'erro'); return; }
+    const api = ['1.1','1.4','1.7','1.9','1.12'].filter(v => Office.context.requirements.isSetSupported('ExcelApi', v));
+    msg('Pronto. Excel conectado.\nPlataforma: ' + info.platform + '\nExcelApi suportada: ' + api.join(', '));
+    btn.disabled = false;
+  });
+
+  btn.onclick = async function(){
+    btn.disabled = true;
+    try {
+      await Excel.run(async ctx => {
+        const ws = ctx.workbook.worksheets.getActiveWorksheet();
+        const a1 = ws.getRange('A1');
+        a1.values = [['OK']];
+        ws.load('name');
+        await ctx.sync();
+        msg('✔ Funcionou! Escrevi "OK" em A1 da aba "' + ws.name + '" às ' + new Date().toLocaleTimeString('pt-BR') + '.', 'ok');
+      });
+    } catch (e) {
+      msg('Erro: ' + (e.message || e) + (e.debugInfo ? '\n' + JSON.stringify(e.debugInfo) : ''), 'erro');
+    }
+    btn.disabled = false;
+  };
+</script>
+</body>
+</html>

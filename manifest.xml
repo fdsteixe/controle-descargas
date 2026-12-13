@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:type="TaskPaneApp">
+  <Id>2d9c3e5e-7750-4fc0-9aca-9c5103490e52</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>Monitoramento CD Duque de Caxias</ProviderName>
+  <DefaultLocale>pt-BR</DefaultLocale>
+  <DisplayName DefaultValue="Controle de Descargas (teste)" />
+  <Description DefaultValue="Prova de conceito: botão que escreve OK na célula A1." />
+  <IconUrl DefaultValue="https://fdsteixe.github.io/controle-descargas/assets/icon-32.png" />
+  <HighResolutionIconUrl DefaultValue="https://fdsteixe.github.io/controle-descargas/assets/icon-64.png" />
+  <SupportUrl DefaultValue="https://fdsteixe.github.io/controle-descargas/" />
+  <AppDomains>
+    <AppDomain>https://fdsteixe.github.io</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Workbook" />
+  </Hosts>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://fdsteixe.github.io/controle-descargas/taskpane.html" />
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+</OfficeApp>

@@ -1,0 +1,31 @@
+name: Teste OK em A1
+description: 'Opção B (Script Lab): escreve OK na célula A1'
+host: EXCEL
+api_set: {}
+script:
+  content: |
+    document.getElementById("btn").onclick = async () => {
+      const st = document.getElementById("status");
+      try {
+        await Excel.run(async (ctx) => {
+          const ws = ctx.workbook.worksheets.getActiveWorksheet();
+          ws.getRange("A1").values = [["OK"]];
+          await ctx.sync();
+        });
+        st.textContent = "Funcionou! OK escrito em A1.";
+      } catch (e) {
+        st.textContent = "Erro: " + (e.message || e);
+      }
+    };
+  language: typescript
+template:
+  content: |
+    <button id="btn" style="width:100%;padding:12px;background:#7CC242;border:0;border-radius:6px;font-size:16px;font-weight:bold">Escrever OK na célula A1</button>
+    <p id="status"></p>
+  language: html
+style:
+  content: ''
+  language: css
+libraries: |
+  https://appsforoffice.microsoft.com/lib/1/hosted/office.js
+  @types/office-js
