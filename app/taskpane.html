@@ -506,15 +506,16 @@ $("#eOk").onclick = async () => {
 /* ============================ RESUMO ============================ */
 const DIAS = ["0 DIA","1 DIA","2 DIAS","3 DIAS","4 DIAS","5 DIAS","6+ DIAS"];
 function aguardandoRes(){
-  const t = Date.now(), dirNeg = {}, dirGer = {}; D.listas.neg.forEach(x => { if (x[1]) dirNeg[norm(x[0])] = x[1]; }); D.listas.ger.forEach(x => { if (x[1]) dirGer[norm(x[0])] = x[1]; });
+  const t = Date.now(), dirNeg = {}, dirGer = {}, gerNeg = {};
+  D.listas.neg.forEach(x => { if (x[1]) dirNeg[norm(x[0])] = x[1]; }); D.listas.ger.forEach(x => { if (x[1]) dirGer[norm(x[0])] = x[1]; if (x[2]) gerNeg[norm(x[0])] = x[2]; });
   const out = [];
   D.viagens.forEach(v => v.cls.filter(c => c.chg && !c.sai).sort((a,b) => a.chg - b.chg).slice(0,1).forEach(c => {
-    const neg = v.negs.length ? (v.negs.find(n => norm(n) === norm(c.neg)) || v.negs[0]) : c.neg;
-    const ger = v.gers.length ? (v.gers.find(g => norm(g) === norm(c.ger)) || v.gers[0]) : c.ger;
-    out.push({neg, ger, dir: dirNeg[norm(neg)] || dirGer[norm(ger)] || "SEM DIRETOR", h:(t - c.chg)/36e5}); }));
+    Logica.paresResumo(v, c, gerNeg).forEach(p => out.push({vg:v.v, neg:p.neg, ger:p.ger, dir: dirNeg[norm(p.neg)] || dirGer[norm(p.ger)] || "SEM DIRETOR", h:(t - c.chg)/36e5})); }));
   return out;
 }
-function agrupa(ag, f){ const m = {}; ag.forEach(r => { const k = f(r); const g = m[k.id] = m[k.id] || {...k, c:[0,0,0,0,0,0,0], max:0}; g.c[Math.min(6, Math.floor(r.h/24))]++; g.max = Math.max(g.max, r.h); });
+/* cada veículo conta 1 vez em cada linha (ex.: 2 gerentes do mesmo diretor = 1 para o diretor) */
+function agrupa(ag, f){ const m = {}; ag.forEach(r => { const k = f(r); const g = m[k.id] = m[k.id] || {...k, c:[0,0,0,0,0,0,0], max:0, vs:new Set()};
+    if (g.vs.has(r.vg)) return; g.vs.add(r.vg); g.c[Math.min(6, Math.floor(r.h/24))]++; g.max = Math.max(g.max, r.h); });
   return Object.values(m).map(g => ({...g, tot:g.c.reduce((a,b) => a+b, 0)})); }
 function tabelaRes(tit, rot2, ls, tot){
   const cel = (g, T) => g.c.map((n,i) => `<td class="${!T && i>=1 && n ? "hot" : ""}">${n||""}</td>`).join("") + `<td>${g.tot}</td><td class="${!T && g.max>=24?"hot":""}">${dur(g.max)}</td>`;
@@ -525,11 +526,11 @@ function tabelaRes(tit, rot2, ls, tot){
 }
 function resumoDados(){ const ag = aguardandoRes(), ord = (a,b) => String(a.neg).localeCompare(String(b.neg)) || b.tot - a.tot || b.max - a.max;
   return {ag, neg: agrupa(ag, r => ({id:r.neg, neg:r.neg})).sort(ord), dir: agrupa(ag, r => ({id:r.neg+"|"+r.dir, neg:r.neg, nome:r.dir})).sort(ord),
-    ger: agrupa(ag, r => ({id:r.neg+"|"+r.ger, neg:r.neg, nome:r.ger})).sort(ord), tot: agrupa(ag, () => ({id:"t"}))[0]}; }
+    ger: agrupa(ag, r => ({id:r.neg+"|"+r.ger, neg:r.neg, nome:r.ger})).sort(ord), tot: agrupa(ag, () => ({id:"t"}))[0], nv: new Set(ag.map(r => r.vg)).size}; }
 function renderResumo(){ const R = resumoDados();
-  $("#rLead").textContent = `Veículos aguardando descarga agora, pelo tempo de espera no cliente · ${fmt(Date.now())} · 0 DIA = menos de 24h · cada veículo conta 1 vez, no negócio e gerente do cliente onde está aguardando`;
+  $("#rLead").textContent = `Veículos aguardando descarga agora, pelo tempo de espera no cliente · ${fmt(Date.now())} · 0 DIA = menos de 24h · cada veículo conta 1 vez em cada linha; se a viagem tem 2 negócios/gerentes no cliente, aparece nos dois · Total Geral = veículos distintos`;
   $("#rTabs").innerHTML = R.ag.length ? tabelaRes("TOTAL POR NEGÓCIO", null, R.neg, R.tot) + tabelaRes("POR DIRETOR", "DIRETOR", R.dir) + tabelaRes("POR GERENTE", "GERENTE", R.ger) : `<div class="box empty">Nenhum veículo aguardando descarga agora 👍</div>`; }
-$("#rWa").onclick = () => { const R = resumoDados(); let t = `📊 *PENDENTES DE DESCARGA — ${fmt(Date.now())}*\nTotal: *${R.ag.length}* veículo(s)\n`;
+$("#rWa").onclick = () => { const R = resumoDados(); let t = `📊 *PENDENTES DE DESCARGA — ${fmt(Date.now())}*\nTotal: *${R.nv}* veículo(s)\n`;
   const bl = (tit, ls) => { t += `\n*${tit}*\n`; let n0 = null; ls.forEach(g => { if (g.neg !== n0) { t += `_${g.neg}_\n`; n0 = g.neg; }
     t += `${g.max>=24?"🔴":g.max>=D.alertaH?"🟡":"🟢"} ${g.nome}: *${g.tot}* (${g.c.map((n,i) => n ? DIAS[i].toLowerCase()+": "+n : "").filter(Boolean).join(" · ")}) — maior ${dur(g.max)}\n`; }); };
   bl("POR DIRETOR", R.dir); bl("POR GERENTE", R.ger); copiar(t); };
@@ -563,23 +564,24 @@ async function importar(){ const b = $("#impOk"); b.disabled = true; b.textConte
 
 /* ============================ CADASTROS ============================ */
 const CAD = {
-  veic:   {rot:"Veículos", desc:"Placa → tipo de veículo e transportadora. Ao escolher a placa no painel, a transportadora vem junto.", cols:["Placa","Tipo","Transportadora"], imp:{Placa:["PLACA","Placa"], Tipo:["TIPOVEÍCULO","Tipo veículo","Tipo"], Transportadora:["TRANSPORTADOR","Transportadora"]}},
-  transp: {rot:"Transportadoras", desc:"Lista do campo Transportadora. Novas transportadoras da base entram sozinhas.", cols:["Transportadora"], imp:{Transportadora:["TRANSPORTADOR","Transportadora"]}},
-  ger:    {rot:"Gerentes", desc:"Lista do campo Gerente e diretor de cada gerente (usado no Resumo).", cols:["Gerente","Diretor"], imp:{Gerente:["GERENTE","Gerente","NM_TATICO"], Diretor:["DIRETOR","Diretor"]}},
+  veic:   {rot:"Veículos", desc:"Vem da aba BASE VEÍCULOS. Aqui você complementa: placas novas ou correções (o que for cadastrado aqui vale mais que a aba).", cols:["Placa","Tipo","Transportadora"], imp:{Placa:["PLACA","Placa"], Tipo:["TIPOVEÍCULO","Tipo veículo","Tipo"], Transportadora:["TRANSPORTADOR","Transportadora"]}},
+  transp: {rot:"Transportadoras", desc:"Vem das transportadoras da aba BASE VEÍCULOS. Aqui você complementa com transportadoras que não estão lá.", cols:["Transportadora"], imp:{Transportadora:["TRANSPORTADOR","Transportadora"]}},
+  ger:    {rot:"Gerentes", desc:"Gerente → diretor vem da grade DIRETOR/GERENTE da aba ESTRUTURA COMERCIAL. Aqui você complementa (usado no Resumo por diretor). Gerentes novos da base Ravex entram sozinhos.", cols:["Gerente","Diretor"], imp:{Gerente:["GERENTE","Gerente","NM_TATICO"], Diretor:["DIRETOR","Diretor"]}},
   neg:    {rot:"Negócios", desc:"Lista do campo Negócio. Diretor fixo: quando preenchido, vale para todo o negócio no Resumo (ex.: ALIM. PREP. → Nelson).", cols:["Negócio","Diretor fixo"]},
   status: {rot:"Status", desc:"Opções do campo Status da viagem.", cols:["Status"]},
-  sup:    {rot:"Supervisor → gerente", desc:"Preenchimento automático: supervisor da base → gerente sugerido.", cols:["Supervisor","Gerente"], adm:1, imp:{Supervisor:["NM_SUPERVISOR","Supervisor"], Gerente:["NM_TATICO","Gerente"]}},
-  item:   {rot:"Itens → negócio", desc:"Preenchimento automático: código do item → negócio sugerido.", cols:["Cd Item","Descrição","Negócio"], adm:1, imp:{"Cd Item":["Cd Item","Código item"], "Descrição":["Nm Item","Descrição"], "Negócio":["NEGOCIO AGRUP","Negócio"]}},
+  sup:    {rot:"Supervisor → gerente", desc:"Vem da aba ESTRUTURA COMERCIAL (NM_SUPERVISOR → NM_TATICO). Aqui você complementa ou corrige.", cols:["Supervisor","Gerente"], adm:1, imp:{Supervisor:["NM_SUPERVISOR","Supervisor"], Gerente:["NM_TATICO","Gerente"]}},
+  item:   {rot:"Itens → negócio", desc:"Vem da aba BASE ITENS (Cd Item → NEGOCIO AGRUP). Aqui você complementa itens novos ou corrige o negócio.", cols:["Cd Item","Descrição","Negócio"], adm:1, imp:{"Cd Item":["Cd Item","Código item"], "Descrição":["Nm Item","Descrição"], "Negócio":["NEGOCIO AGRUP","Negócio"]}},
   eq:     {rot:"Equipe", desc:"Quem entra no app. Administrador importa base e cadastra regras; operador lança horários e edita viagens.", cols:["Nome","PIN","Perfil"], adm:1}
 };
 let cadEdit = null, cadRows = [], cadT = null;
 function renderCad(){ if (!D) return; if (CAD[cadTipo].adm && !D.admin) cadTipo = "veic";
   $("#kTabs").innerHTML = Object.keys(CAD).filter(k => D.admin || !CAD[k].adm).map(k => `<button class="tab ${k===cadTipo?"on":""}" data-t="${k}">${CAD[k].rot}</button>`).join("");
-  const d = CAD[cadTipo]; $("#kTit").textContent = d.rot; $("#kDesc").textContent = d.desc; $("#kImpBtn").classList.toggle("hide", !D.admin || !d.imp);
+  const d = CAD[cadTipo]; $("#kTit").textContent = d.rot; $("#kDesc").textContent = d.desc; $("#kImpBtn").classList.add("hide");
   $("#kHead").innerHTML = d.cols.map(c => `<th>${c}</th>`).join("") + "<th></th>"; formCad(); listaCad(); }
 async function listaCad(){ $("#kBody").innerHTML = `<tr><td colspan="9" class="empty">Carregando…</td></tr>`;
   try { const r = await api("listCad", cred, cadTipo, $("#kQ").value); cadRows = r.rows;
-    $("#kBody").innerHTML = r.rows.length ? r.rows.map((row,i) => `<tr>${row.map(v => `<td>${esc(v)}</td>`).join("")}<td style="text-align:right;white-space:nowrap"><button class="btn gh" data-ced="${i}" style="padding:6px 10px">Editar</button> <button class="btn dang" data-cdel="${i}" style="padding:6px 10px">Excluir</button></td></tr>`).join("") : `<tr><td colspan="9" class="empty">Nenhum registro.</td></tr>`;
+    const og = r.origem || [];
+    $("#kBody").innerHTML = r.rows.length ? r.rows.map((row,i) => `<tr>${row.map((v,j) => `<td>${esc(v)}${j === 0 ? (og[i] === "base" ? `<div><span class="tag tc">aba ${esc(r.aba)}</span></div>` : og[i] === "cad" && r.aba ? `<div><span class="tag tg">complemento</span></div>` : "") : ""}</td>`).join("")}<td style="text-align:right;white-space:nowrap"><button class="btn gh" data-ced="${i}" style="padding:6px 10px">Editar</button>${og[i] === "base" ? "" : ` <button class="btn dang" data-cdel="${i}" style="padding:6px 10px">Excluir</button>`}</td></tr>`).join("") : `<tr><td colspan="9" class="empty">Nenhum registro.</td></tr>`;
     $("#kTot").textContent = `${r.achados.toLocaleString("pt-BR")} de ${r.total.toLocaleString("pt-BR")} registros` + (r.achados > r.rows.length ? ` · mostrando ${r.rows.length}, use a busca` : ""); }
   catch(e){ $("#kBody").innerHTML = `<tr><td colspan="9" class="empty">${esc(msg(e))}</td></tr>`; } }
 function formCad(){ const d = CAD[cadTipo], v = cadEdit ? Object.fromEntries(d.cols.map((c,i) => [c, cadRows[cadEdit.i][i]])) : {};

@@ -1,6 +1,6 @@
 /* Simulador mínimo do Office.js (Excel) para testar o ExcelBackend no Node */
 function erro(code, m){ const e = new Error(m); e.code = code; return e; }
-function criarExcel(){
+function criarExcel(abasBase, tabelas){
   const wb = {tabs:{}, sheets:[]}; let ops = 0;
   const parse = a => { const m = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(a); const c = s => [...s].reduce((n,ch) => n*26 + ch.charCodeAt(0)-64, 0);
     return {c0:c(m[1])-1, r0:+m[2]-1, c1:c(m[3])-1, r1:+m[4]-1}; };
@@ -38,9 +38,14 @@ function criarExcel(){
   const workbook = {
     tables:{ load(){}, get items(){ return Object.values(wb.tabs).map(t => ({name:t.name})); },
       getItem(n){ const t = wb.tabs[n]; if (!t) throw erro("ItemNotFound", "Tabela " + n + " não existe"); return t.api; } },
-    worksheets:{ load(){}, get items(){ return wb.sheets.map(s => ({name:s.name})); }, add: n => folha(n) }
+    worksheets:{ load(){}, get items(){ return wb.sheets.map(s => ({name:s.name})); }, add: n => folha(n),
+      getItemOrNullObject: n => { const g = (abasBase || {})[n]; if (!g) return {isNullObject:true};
+        const w = Math.max(...g.map(r => r.length)), t = {rows:g.map(r => Array.from({length:w}, (_, j) => r[j] ?? "")), cols:Array(w).fill("")};
+        return {isNullObject:false, getUsedRange: () => new Rg(t, 0, 0, t.rows.length, w)}; } }
   };
   const Excel = { run: async fn => fn({workbook, sync: async () => {}}) };
+  for (const n in (abasBase || {})) wb.sheets.push({name:n, cells:{}});
+  for (const [n, aba, cols, rows] of (tabelas || [])) { const t = novaTabela(n, cols); if (rows.length) t.rows = rows.map(r => cols.map((_, j) => r[j] ?? "")); wb.sheets.push({name:aba, cells:{}}); }
   return {Excel, wb, ops: () => ops};
 }
 module.exports = {criarExcel};

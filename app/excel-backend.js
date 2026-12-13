@@ -144,6 +144,47 @@ const ExcelBackend = (() => {
     await anexar(ctx, n, linhas, {cnt:1, vazio:true});
   }
 
+  /* ---------- abas-base pré-carregadas (ESTRUTURA COMERCIAL, BASE ITENS, BASE VEÍCULOS) ----------
+     O app lê estas abas direto pelos nomes das colunas. Os cadastros do painel (tabelas t...)
+     só complementam: o que estiver no cadastro tem prioridade sobre a aba-base. */
+  const BASES = {
+    veic: {aba:"BASE VEÍCULOS",       cols:[["PLACA","Placa"],["TIPOVEÍCULO","TIPO VEÍCULO","Tipo veículo","Tipo"],["TRANSPORTADOR","Transportadora"]]},
+    sup:  {aba:"ESTRUTURA COMERCIAL", cols:[["NM_SUPERVISOR","Supervisor"],["NM_TATICO","Gerente"]]},
+    ger:  {aba:"ESTRUTURA COMERCIAL", cols:[["GERENTE"],["DIRETOR"],["NEGOCIO"]]},
+    item: {aba:"BASE ITENS",          cols:[["Cd Item","Código item"],["Nm Item","Descrição"],["NEGOCIO AGRUP","Negócio"]]}
+  };
+  const cacheB = {};
+  async function lerBase(ctx, tipo, fresco){
+    const b = BASES[tipo], c = cacheB[tipo]; if (!fresco && c && Date.now() - c.t < 6e5) return c.rows;
+    const ws = ctx.workbook.worksheets.getItemOrNullObject(b.aba); await ctx.sync();
+    let out = [];
+    if (!ws.isNullObject) {
+      const u = ws.getUsedRange(true); u.load("rowCount,columnCount"); const h = u.getRow(0); h.load("values"); await ctx.sync();
+      const heads = h.values[0].map(x => NA(x)), js = b.cols.map(alts => { for (const a of alts) { const j = heads.indexOf(NA(a)); if (j >= 0) return j; } return -1; });
+      if (js[0] >= 0) for (let s = 1; s < u.rowCount; s += 5000) {
+        const q = Math.min(5000, u.rowCount - s), rgs = js.map(j => j < 0 ? null : u.getCell(s, j).getResizedRange(q - 1, 0));
+        rgs.forEach(r => r && r.load("values")); await ctx.sync();
+        for (let i = 0; i < q; i++) { const row = rgs.map(r => r ? S(r.values[i][0]) : ""); if (row[0]) out.push(row); }
+      }
+    }
+    cacheB[tipo] = {t:Date.now(), rows:out}; return out;
+  }
+  /** linhas-base de um tipo de cadastro (transportadoras vêm da BASE VEÍCULOS) */
+  async function baseDe(ctx, t, fresco){
+    if (t === "transp") return uniq((await lerBase(ctx, "veic", fresco)).map(r => r[2])).map(x => [x]);
+    return BASES[t] ? lerBase(ctx, t, fresco) : [];
+  }
+  /** cadastro (prioridade) + aba-base, sem repetir a chave. Campo vazio no cadastro usa o da base. */
+  function juntar(cadRows, baseRows, nc){
+    const bm = {}; baseRows.forEach(r => { const k = N(r[0]); if (k && !(k in bm)) bm[k] = r; });
+    const vis = new Set(), out = [];
+    cadRows.forEach(x => { const k = N(x.r[0]); if (!k || vis.has(k)) return; vis.add(k); const b = bm[k] || [];
+      out.push({r:Array.from({length:nc}, (_, j) => S(x.r[j]) || S(b[j])), origem:"cad", i:x.i}); });
+    baseRows.forEach(r => { const k = N(r[0]); if (!k || vis.has(k)) return; vis.add(k); out.push({r:Array.from({length:nc}, (_, j) => S(r[j])), origem:"base"}); });
+    return out;
+  }
+  const mapaJ = (js, iV) => { const m = {}; js.forEach(x => { m[N(x.r[0])] = x.r[iV]; }); return m; };
+
   /* ---------- tabelas: cria as que faltarem ---------- */
   let pronto = false;
   async function garantir(ctx){
@@ -174,15 +215,15 @@ const ExcelBackend = (() => {
   function admin(eq, cred){ const u = usuario(eq, cred); if (!u.admin) throw new Error("Somente administradores podem fazer isso"); return u; }
   function statusAuto(v){ if (v.stManual) return; v.st = v.cls.some(c => c.chg && !c.sai) ? "Aguardando descarga" : "Em rota"; }
   /** acrescenta nomes que ainda não existem na 1ª coluna de um cadastro */
-  function garanteQ(ctx, n, rows, inf, nomes){
-    const tem = new Set(rows.map(x => N(x.r[0]))), add = uniq(nomes).filter(x => x && !/^SEM /i.test(x) && !tem.has(N(x)));
+  function garanteQ(ctx, n, rows, inf, nomes, ja){
+    const tem = new Set(rows.map(x => N(x.r[0])).concat((ja || []).map(N))), add = uniq(nomes).filter(x => x && !/^SEM /i.test(x) && !tem.has(N(x)));
     return anexarQ(ctx, n, add.map(x => [T(x, 100)].concat(Array(SCH[n].cols.length - 1).fill(""))), inf);
   }
 
   async function reaplicar(){
     return run(async ctx => {
-      const sup = await lerGrande(ctx, "tSupervisorGerente"), it = await lerGrande(ctx, "tItens");
-      const mSup = mapa(sup, 0, 1), mIt = mapa(it, 0, 2), L = await ler(ctx, ["tViagens","tClientes"]), {lista:vs} = montar(L.tViagens, L.tClientes), W = lote(ctx);
+      const sup = juntar(await lerGrande(ctx, "tSupervisorGerente"), await baseDe(ctx, "sup", true), 2), it = juntar(await lerGrande(ctx, "tItens"), await baseDe(ctx, "item", true), 3);
+      const mSup = mapaJ(sup, 1), mIt = mapaJ(it, 2), L = await ler(ctx, ["tViagens","tClientes"]), {lista:vs} = montar(L.tViagens, L.tClientes), W = lote(ctx);
       for (const v of vs) {
         for (const c of v.cls) { const neg = mIt[N(c.item)] || "SEM NEGÓCIO", ger = mSup[N(c.sup)] || "SEM GERENTE";
           if (neg !== c.neg || ger !== c.ger) { c.neg = neg; c.ger = ger; await W.por("tClientes", c._i, 4, [neg, ger]); } }
@@ -194,7 +235,7 @@ const ExcelBackend = (() => {
   }
 
   return {
-    SCH,
+    SCH, BASES,
     async getEquipe(){
       return run(async ctx => { const tem = await tabelasExistem(ctx); if (!tem.has("tEquipe")) return [];
         const L = await ler(ctx, ["tEquipe"]); return L.tEquipe.map(x => S(x.r[0])).filter(Boolean); });
@@ -221,12 +262,12 @@ const ExcelBackend = (() => {
         const L = await ler(ctx, ["tEquipe","tViagens","tClientes","tConfig","tStatus","tTransportadoras","tNegocios","tGerentes","tVeiculos"]);
         const u = usuario(L.tEquipe, cred), cfg = cfgDe(L.tConfig), {lista:vs} = montar(L.tViagens, L.tClientes);
         const c0 = x => S(x.r[0]);
+        const veic = juntar(L.tVeiculos, await baseDe(ctx, "veic"), 3), transp = juntar(L.tTransportadoras, await baseDe(ctx, "transp"), 1), ger = juntar(L.tGerentes, await baseDe(ctx, "ger"), 3);
         return {eu:u.nome, admin:u.admin, agora:Date.now(), alertaH:cfg.alertaH, ultImp:cfg.ultImp,
           viagens: vs.filter(v => !v.fim).map(limpaV),
-          listas:{status:L.tStatus.map(c0).filter(Boolean), transp:L.tTransportadoras.map(c0).filter(Boolean),
+          listas:{status:L.tStatus.map(c0).filter(Boolean), transp:transp.map(x => x.r[0]),
             neg:L.tNegocios.map(x => [S(x.r[0]), S(x.r[1])]).filter(x => x[0]),
-            ger:L.tGerentes.map(x => [S(x.r[0]), S(x.r[1])]).filter(x => x[0]),
-            veic:L.tVeiculos.map(x => [S(x.r[0]), S(x.r[1]), S(x.r[2])]).filter(x => x[0])}};
+            ger:ger.map(x => x.r), veic:veic.map(x => x.r)}};
       });
     },
     async importarBase(cred, ts, info){
@@ -235,9 +276,11 @@ const ExcelBackend = (() => {
         await garantir(ctx);
         const L = await ler(ctx, ["tEquipe","tViagens","tClientes","tVeiculos","tTransportadoras","tGerentes","tNegocios","tConfig"]);
         admin(L.tEquipe, cred);
-        const sup = await lerGrande(ctx, "tSupervisorGerente"), it = await lerGrande(ctx, "tItens"), hv = await lerGrande(ctx, "tHistViagens", "Viagem");
-        const mSup = mapa(sup, 0, 1), mIt = mapa(it, 0, 2), mT = new Set(L.tTransportadoras.map(x => N(x.r[0]))), fin = new Set(hv.map(x => S(x.r[0])));
-        const mV = {}; L.tVeiculos.forEach(x => { const k = N(x.r[0]); if (k && !(k in mV)) mV[k] = [S(x.r[1]), S(x.r[2])]; });
+        const sup = juntar(await lerGrande(ctx, "tSupervisorGerente"), await baseDe(ctx, "sup", true), 2), it = juntar(await lerGrande(ctx, "tItens"), await baseDe(ctx, "item", true), 3);
+        const hv = await lerGrande(ctx, "tHistViagens", "Viagem"), bTr = await baseDe(ctx, "transp", true), bGer = await baseDe(ctx, "ger", true);
+        const mSup = mapaJ(sup, 1), mIt = mapaJ(it, 2), fin = new Set(hv.map(x => S(x.r[0])));
+        const mT = new Set(juntar(L.tTransportadoras, bTr, 1).map(x => N(x.r[0])));
+        const mV = {}; juntar(L.tVeiculos, await baseDe(ctx, "veic"), 3).forEach(x => { mV[N(x.r[0])] = [x.r[1], x.r[2]]; });
         const {m:iv} = montar(L.tViagens, L.tClientes), agora = Date.now(), W = lote(ctx);
         const o = {novas:0, atualizadas:0, jaFinalizadas:0, clientesNovos:0, pend:{ger:0, neg:0, placa:0, semPlaca:0, transp:0}, info:info || {}};
         const nomesG = [], nomesN = [], novasV = [], novosC = [];
@@ -278,7 +321,7 @@ const ExcelBackend = (() => {
         await W.fim();
         await anexar(ctx, "tViagens", novasV.map(vLinha), L._inf.tViagens);
         await anexar(ctx, "tClientes", novosC.map(cLinha), L._inf.tClientes);
-        garanteQ(ctx, "tGerentes", L.tGerentes, L._inf.tGerentes, nomesG);
+        garanteQ(ctx, "tGerentes", L.tGerentes, L._inf.tGerentes, nomesG, bGer.map(r => r[0]));
         garanteQ(ctx, "tNegocios", L.tNegocios, L._inf.tNegocios, nomesN);
         const cfg = cfgDe(L.tConfig);
         if (cfg.iImp != null) { por(ctx, "tConfig", cfg.iImp, 1, [ser(agora)]); tab(ctx, "tConfig").getDataBodyRange().getCell(cfg.iImp, 1).numberFormat = [[FMT]]; }
@@ -375,9 +418,11 @@ const ExcelBackend = (() => {
       if (!CAD[t]) throw new Error("Cadastro inválido");
       return run(async ctx => {
         const L = await ler(ctx, ["tEquipe"]), u = usuario(L.tEquipe, cred); if (t === "eq" && !u.admin) throw new Error("Somente administradores");
-        const qq = N(q); let v = (await lerGrande(ctx, CAD[t])).map(x => x.r.map(S)); const total = v.length;
-        if (qq) v = v.filter(r => r.some(x => N(x).includes(qq)));
-        return {total, achados:v.length, rows:v.slice(0, 300).map(r => r.map((x, j) => t === "eq" && j === 1 ? (x ? "••••" : "") : x))};
+        const qq = N(q), nc = SCH[CAD[t]].cols.length; let v = juntar(await lerGrande(ctx, CAD[t]), await baseDe(ctx, t), nc); const total = v.length;
+        if (qq) v = v.filter(x => x.r.some(y => N(y).includes(qq)));
+        const achados = v.length; v = v.slice(0, 300);
+        return {total, achados, origem:v.map(x => x.origem), aba:BASES[t === "transp" ? "veic" : t] ? BASES[t === "transp" ? "veic" : t].aba : "",
+          rows:v.map(x => x.r.map((y, j) => t === "eq" && j === 1 ? (y ? "••••" : "") : y))};
       });
     },
     async saveCad(cred, t, obj, chaveAnt){
@@ -396,7 +441,7 @@ const ExcelBackend = (() => {
         if (x) por(ctx, n, x.i, 0, vals); else anexarQ(ctx, n, [vals], {cnt:rs.cnt, vazio:rs.vazio});
         await ctx.sync();
         if (t === "veic") {
-          if (vals[2]) { const tr = await ler(ctx, ["tTransportadoras"]); garanteQ(ctx, "tTransportadoras", tr.tTransportadoras, tr._inf.tTransportadoras, [vals[2]]); }
+          if (vals[2]) { const tr = await ler(ctx, ["tTransportadoras"]); garanteQ(ctx, "tTransportadoras", tr.tTransportadoras, tr._inf.tTransportadoras, [vals[2]], (await baseDe(ctx, "transp")).map(r => r[0])); }
           const A = await ler(ctx, ["tViagens"]);
           A.tViagens.forEach(y => { if (N(y.r[1]) === N(vals[0])) { por(ctx, "tViagens", y.i, 2, [vals[1]]); if (!S(y.r[3]) && vals[2]) por(ctx, "tViagens", y.i, 3, [vals[2]]); } });
           await ctx.sync();
@@ -410,7 +455,9 @@ const ExcelBackend = (() => {
       return run(async ctx => {
         const L = await ler(ctx, ["tEquipe"]), u = usuario(L.tEquipe, cred); if (ADM.has(t) && !u.admin) throw new Error("Somente administradores");
         if (t === "eq" && N(chave) === N(u.nome)) throw new Error("Você não pode excluir o seu próprio usuário");
-        const rs = await lerGrande(ctx, n), x = rs.find(r => N(r.r[0]) === N(chave)); if (!x) throw new Error("Registro não encontrado");
+        const rs = await lerGrande(ctx, n), x = rs.find(r => N(r.r[0]) === N(chave));
+        if (!x) { const b = (await baseDe(ctx, t)).some(r => N(r[0]) === N(chave));
+          throw new Error(b ? `Este registro vem da aba ${BASES[t === "transp" ? "veic" : t].aba}. Para excluir, apague a linha nessa aba; para corrigir, use Editar.` : "Registro não encontrado"); }
         apagar(ctx, n, [x.i], rs.cnt); await ctx.sync(); return true;
       });
     },

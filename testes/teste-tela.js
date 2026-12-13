@@ -13,19 +13,16 @@ const srv = http.createServer((q, r) => { const f = path.join(raiz, decodeURICom
   await pg.route(/appsforoffice/, r => r.fulfill({status:200, contentType:"application/javascript",
     body:`window.Office={HostType:{Excel:"Excel"},onReady:cb=>setTimeout(()=>cb({host:"Excel",platform:"OfficeOnline"}),50)};`}));
   const mock = fs.readFileSync(path.join(__dirname, "mock-excel.js"), "utf8");
-  await pg.addInitScript(`(function(){ const module={exports:{}}; ${mock}; window.Excel = module.exports.criarExcel().Excel; })();`);
+  const XLSX = require("../app/lib/xlsx.full.min.js"), wb0 = XLSX.read(fs.readFileSync(arq), {cellDates:true}), ab = {};
+  ["ESTRUTURA COMERCIAL","BASE ITENS","BASE VEÍCULOS"].forEach(n => ab[n] = XLSX.utils.sheet_to_json(wb0.Sheets[n], {header:1, raw:true, defval:""}));
+  await pg.addInitScript(`(function(){ const module={exports:{}}; ${mock}; window.Excel = module.exports.criarExcel(${JSON.stringify(ab)}).Excel; })();`);
   await pg.goto("http://localhost:8765/app/taskpane.html");
   await pg.waitForSelector("#lNovo:not(.hide)"); await pg.screenshot({path:out + "/01-primeiro-acesso.png"});
   await pg.fill("#lNovo", "Felipe"); await pg.fill("#lPin", "1234"); await pg.click("#lOk");
   await pg.waitForSelector("#v-painel.on"); await pg.screenshot({path:out + "/02-painel-vazio.png"});
   // cadastros via tela: veículos
   await pg.click('#nav button[data-v="cadastros"]'); await pg.waitForSelector("#kTabs .tab");
-  for (const t of ["veic","sup","item"]) {
-    await pg.click(`#kTabs [data-t="${t}"]`); await pg.setInputFiles("#kArq", arq);
-    await pg.waitForSelector("#mConf.open", {timeout:60000}); console.log("confirmação:", await pg.textContent("#cfT")); await pg.click("#cfOk");
-    await pg.waitForFunction(() => /importadas/.test(document.querySelector("#toast").textContent), null, {timeout:120000});
-    console.log("  ", await pg.textContent("#toast"));
-  }
+  await pg.click('#kTabs [data-t="veic"]'); await pg.waitForSelector("#kBody .tag", {timeout:60000}); console.log("cadastro veículos:", await pg.textContent("#kTot"));
   await pg.screenshot({path:out + "/03-cadastros.png"});
   // importar base
   await pg.click('#nav button[data-v="importar"]'); await pg.setInputFiles("#impArq", arq);
@@ -47,7 +44,9 @@ const srv = http.createServer((q, r) => { const f = path.join(raiz, decodeURICom
   await pg.screenshot({path:out + "/07-painel-card-aberto.png"});
   // editar
   await pg.click(`#pList .vc[data-v="${multi}"] [data-ed]`); await pg.waitForSelector("#mEd.open"); await pg.screenshot({path:out + "/08-editar.png", fullPage:true});
-  await pg.click("#eNo");
+  await pg.click('#eNeg [data-p="IN NATURA"]'); await pg.fill("#eGq", "BRUNO EYMARD"); await pg.waitForTimeout(100);
+  await pg.click('#eGer [data-p="BRUNO EYMARD COIMBRA AZEVEDO"]'); await pg.click("#eOk");
+  await pg.waitForFunction(() => /Viagem atualizada/.test(document.querySelector("#toast").textContent)); await pg.waitForTimeout(400);
   // filtros pendência
   await pg.click("#pPend"); await pg.waitForTimeout(200); await pg.screenshot({path:out + "/09-pendencias.png"});
   // resumo

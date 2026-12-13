@@ -1,7 +1,15 @@
 /* Teste do ExcelBackend com a planilha real de referência. Uso: node testes/teste-backend.js <Controle_Descargas.xlsx> */
 const path = require("path"), assert = require("assert");
 const {criarExcel} = require("./mock-excel");
-const M = criarExcel(); global.Excel = M.Excel;
+const XLSX0 = require("../app/lib/xlsx.full.min.js"), wb0 = XLSX0.read(require("fs").readFileSync(process.argv[2]), {cellDates:true});
+const abasBase = {}; ["ESTRUTURA COMERCIAL","BASE ITENS","BASE VEÍCULOS"].forEach(n => abasBase[n] = XLSX0.utils.sheet_to_json(wb0.Sheets[n], {header:1, raw:true, defval:""}));
+// MODELO=<planilha-modelo.xlsx>: testa partindo da planilha-modelo (tabelas e abas-base já prontas)
+let tabelas = null;
+if (process.env.MODELO) { const wm = XLSX0.read(require("fs").readFileSync(process.env.MODELO), {cellDates:true}); const {ExcelBackend: B0} = require("../app/excel-backend.js");
+  for (const n in abasBase) abasBase[n] = XLSX0.utils.sheet_to_json(wm.Sheets[n], {header:1, raw:true, defval:""});
+  tabelas = Object.entries(B0.SCH).map(([n, sc]) => { const g = XLSX0.utils.sheet_to_json(wm.Sheets[sc.aba], {header:1, raw:true, defval:""});
+    assert.deepStrictEqual(g[0], sc.cols, "cabeçalho da aba " + sc.aba); return [n, sc.aba, sc.cols, g.slice(1)]; }); }
+const M = criarExcel(abasBase, tabelas); global.Excel = M.Excel;
 const {ExcelBackend: B} = require("../app/excel-backend.js");
 const {Logica} = require("../app/logica.js");
 const XLSX = require("../app/lib/xlsx.full.min.js");
@@ -21,10 +29,10 @@ const espera = async (p, re) => { try { await p; } catch(e) { assert.match(e.mes
   const abas = wbx.SheetNames.map(n => ({nome:n, linhas: XLSX.utils.sheet_to_json(wbx.Sheets[n], {raw:true, defval:""})}));
   const IMP = {veic:{Placa:["PLACA","Placa"], Tipo:["TIPOVEÍCULO","Tipo veículo","Tipo"], Transportadora:["TRANSPORTADOR","Transportadora"]},
     sup:{Supervisor:["NM_SUPERVISOR","Supervisor"], Gerente:["NM_TATICO","Gerente"]}, item:{"Cd Item":["Cd Item","Código item"], "Descrição":["Nm Item","Descrição"], "Negócio":["NEGOCIO AGRUP","Negócio"]}};
-  for (const t of ["veic","sup","item"]) {
-    const {achou, rows} = Logica.linhasCadastro(abas, IMP[t], t);
-    const r = await B.importCad(cred, t, rows); passo(`cadastro ${t} importado da aba "${achou.a.nome}": ${r.linhas} linhas`);
-  }
+  D = await B.getData(cred); assert.ok(D.listas.veic.length > 200); assert.ok(D.listas.transp.length > 20);
+  assert.strictEqual(D.listas.ger.find(g => /BRUNO EYMARD/i.test(g[0]))[1], "Luiz Claudio Dias De Oliveira");
+  passo(`abas-base lidas direto: ${D.listas.veic.length} veículos, ${D.listas.transp.length} transportadoras, ${D.listas.ger.length} gerentes com diretor`);
+  const li = await B.listCad(cred, "item", ""); assert.ok(li.total > 16000); assert.strictEqual(li.origem[0], "base"); passo(`cadastro de itens mostra a aba BASE ITENS: ${li.total} itens`);
   // base Ravex
   const base = Logica.abaBase(abas); assert.strictEqual(base.nome, "BASE");
   const G = Logica.agruparBase(base.linhas);
@@ -57,6 +65,13 @@ const espera = async (p, re) => { try { await p; } catch(e) { assert.match(e.mes
   if (difGer.length) console.log("   ex. gerente:", JSON.stringify(difGer.slice(0,3)));
   console.log("   pendências:", JSON.stringify(r1.pend), "· gerentes no cadastro:", D.listas.ger.length, "· negócios:", D.listas.neg.map(x => x[0]).join(", "));
 
+  // complemento tem prioridade sobre a aba-base
+  const cx = vx.cls[0];
+  await B.saveCad(cred, "sup", {Supervisor: base.linhas.find(l => String(l["Identificador"]) === vx.v)["Supervisor"], Gerente:"GERENTE COMPLEMENTO"}, "");
+  D = await B.getData(cred); assert.strictEqual(D.viagens.find(x => x.v === vx.v).cls.find(c => c.k === cx.k).ger, "GERENTE COMPLEMENTO");
+  passo("complemento Supervisor → gerente vale mais que a ESTRUTURA COMERCIAL (reaplicado nas viagens)");
+  await B.delCad(cred, "sup", base.linhas.find(l => String(l["Identificador"]) === vx.v)["Supervisor"]); await B.reaplicar();
+  await espera(B.delCad(cred, "veic", D.listas.veic.find(x => x[0] !== "ABC1D23")[0]), /vem da aba BASE VE/); passo("registro da aba-base não é excluído pelo app (só complementado)");
   // chegada / saída
   const agora = Date.now(), k1 = vx.cls[0].k, k2 = vx.cls[1].k;
   await espera(B.registrar(cred, k1, {saida: agora}, ""), /chegada antes/); passo("saída sem chegada é recusada");

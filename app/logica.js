@@ -53,6 +53,25 @@ const Logica = (() => {
       if (!best || n > best.n || (n === best.n && nota < best.nota)) best = {a, n, nota}; }
     return best && best.a;
   }
-  return {MAPA, achaCol, agruparBase, norm, linhasCadastro, abaBase};
+  /** Resumo: pares negócio/gerente em que o veículo parado no cliente c conta.
+      Considera só os negócios/gerentes do cliente onde o veículo está parado (ou acrescentados à mão no ✎).
+      Só 1 negócio e 1 gerente → 1 par. Vários → 1 par por gerente
+      (negócio do gerente: o dos clientes da viagem com esse gerente, senão o da ESTRUTURA COMERCIAL) + negócios que sobrarem.
+      gerNeg = {GERENTE_NORMALIZADO: negócio} */
+  function paresResumo(v, c, gerNeg){
+    const acha = (l, x) => l.find(y => norm(y) === norm(x)), outros = (campo, x) => v.cls.some(y => y !== c && norm(y[campo]) === norm(x));
+    /* só vale para este cliente o que é dele ou o que foi acrescentado à mão (não é de outro cliente da viagem) */
+    const so = (l, campo) => { const f = l.filter(x => norm(x) === norm(c[campo]) || !outros(campo, x)); return f.length ? f : l.slice(0, 1); };
+    const negs = so(v.negs || [], "neg"), gers = so(v.gers || [], "ger");
+    if (negs.length <= 1 && gers.length <= 1) return [{neg: negs.length ? (acha(negs, c.neg) || negs[0]) : c.neg, ger: gers.length ? (acha(gers, c.ger) || gers[0]) : c.ger}];
+    const pares = [];
+    gers.forEach(g => { const cg = v.cls.find(x => norm(x.ger) === norm(g) && acha(negs, x.neg));
+      const ng = (cg && cg.neg) || gerNeg[norm(g)] || "";
+      const neg = acha(negs, ng) || (norm(c.ger) === norm(g) && acha(negs, c.neg)) || negs[0] || c.neg;
+      pares.push({neg, ger:g}); });
+    negs.forEach(n => { if (!pares.some(p => norm(p.neg) === norm(n))) pares.push({neg:n, ger: norm(c.neg) === norm(n) && (!gers.length || acha(gers, c.ger)) ? (acha(gers, c.ger) || c.ger) : (gers[0] || c.ger)}); });
+    const vis = new Set(); return pares.filter(p => { const k = norm(p.neg) + "|" + norm(p.ger); if (vis.has(k)) return false; vis.add(k); return true; });
+  }
+  return {MAPA, achaCol, agruparBase, norm, linhasCadastro, abaBase, paresResumo};
 })();
 if (typeof module !== "undefined") module.exports = {Logica};
