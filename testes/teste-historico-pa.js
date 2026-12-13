@@ -10,7 +10,7 @@ function mkWb(){ const sheets={}, tables={};
   return {wb, sheets}; }
 const code=fs.readFileSync("/tmp/hist-pa/hist.js","utf8"); const ctx={}; vm.createContext(ctx); vm.runInContext(code+";this.main=main;",ctx);
 const {wb,sheets}=mkWb();
-let r=ctx.main(wb,"",""); assert.strictEqual(r.pularClientes,0); assert.strictEqual(r.totalNaTabela,0); console.log("contagem vazia ok", r.mensagem);
+let r=ctx.main(wb,"-","-"); assert.strictEqual(r.pularClientes,0); assert.strictEqual(r.totalNaTabela,0); console.log("contagem vazia ok", r.mensagem);
 const V=[{"Viagem":"100","Placa":"ABC1D23","Tipo_x0020_veículo":"TOCO","Transportadora":"Seara","Finalizada_x0020_em":"13/12/2026 15:00","Início real":"12/12/2026 08:00","__PowerAppsId__":"x"}];
 const C=[{"Chave":"100|A","Viagem":"100","Seq":"1","Cliente":"A","Peso_x0020_líquido":"1277660,11","Chegada":"13/12/2026 10:00","Saída":"13/12/2026 14:30"},
          {"Chave":"100|B","Viagem":"100","Seq":"2","Cliente":"B","Peso líquido":"8,16","Chegada":"13/12/2026 14:40","Saída":"14/12/2026 15:10"},
@@ -21,4 +21,4 @@ assert.strictEqual(g.length,3); assert.strictEqual(g[1][col("Peso líquido")],12
 assert.strictEqual(g[1][col("Tipo veículo")],"TOCO"); assert.strictEqual(g[1][col("Chegada")],Date.UTC(2026,11,13,10)/864e5+25569);
 r=ctx.main(wb,JSON.stringify({value:V}),JSON.stringify(C)); assert.strictEqual(r.novos,0); assert.strictEqual(r.atualizados,0); console.log("2ª vez:", r.mensagem);
 V[0]["Finalizada_x0020_em"]="14/12/2026 09:00"; r=ctx.main(wb,JSON.stringify(V),JSON.stringify(C)); assert.strictEqual(r.atualizados,2); console.log("reaberta:", r.mensagem);
-r=ctx.main(wb,"",""); assert.strictEqual(r.totalNaTabela,2); console.log("TODOS OK");
+r=ctx.main(wb,"-","-"); assert.strictEqual(r.totalNaTabela,2); console.log("TODOS OK");

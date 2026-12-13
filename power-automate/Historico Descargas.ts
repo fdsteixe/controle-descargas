@@ -1,6 +1,6 @@
 /* Controle de Descargas — Histórico vindo do Google.
    Script do Excel Online (Automatizar → Novo script). Usado pelo fluxo do Power Automate.
-   1ª chamada (sem dados): devolve quantas linhas o fluxo pode pular no Google.
+   1ª chamada (viagensJson e clientesJson = "-"): devolve quantas linhas o fluxo pode pular no Google.
    2ª chamada (com as linhas do Google): grava só as viagens/clientes que ainda não estão na tabela.
    A tabela "HistDescargas" (aba "Histórico") é criada sozinha na primeira vez. */
 
@@ -24,7 +24,10 @@ const COLS = ["Chave", "Viagem", "Placa", "Tipo veículo", "Transportadora", "Op
 const DATAS = ["Início real", "Finalizada em", "Chegada", "Saída", "Copiado em"];
 const MARGEM = 300; // linhas relidas do Google por segurança (viagens reabertas e finalizadas de novo)
 
-function main(workbook: ExcelScript.Workbook, viagensJson?: string, clientesJson?: string): Resultado {
+function main(workbook: ExcelScript.Workbook, viagensJson: string, clientesJson: string): Resultado {
+  // na 1ª chamada do fluxo os dois vêm como "-" (só contar)
+  if (viagensJson === "-") viagensJson = "";
+  if (clientesJson === "-") clientesJson = "";
   const tabela = garantirTabela(workbook);
   const cab = tabela.getHeaderRowRange().getValues()[0].map(x => String(x));
   const iCol = (nome: string) => cab.indexOf(nome);
