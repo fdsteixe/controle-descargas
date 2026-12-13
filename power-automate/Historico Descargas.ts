@@ -228,14 +228,14 @@ function atualizarPainel(wb: ExcelScript.Workbook, tabela: ExcelScript.Table, ag
   const linhaGrupo = (g: Grupo) => [g.nome, r1(media(g.medidas)), g.n, r1(mediana(g.medidas)), r1(Math.max(0, ...g.medidas)), g.medidas.length ? g.acima / g.medidas.length : 0, g.diaria, r1(g.total)];
   const cabGrupo = (nome: string) => [nome, "Média (h)", "Entregas", "Mediana (h)", "Máx (h)", "% acima meta", "Com diária", "Horas totais"];
   const fmtGrupo = ["@", "0.0", "0", "0.0", "0.0", "0%", "0", "0"];
-  const graficos: { titulo: string; tipo: ExcelScript.ChartType; linha: number; n: number }[] = [];
+  const graficos: { titulo: string; tipo: string; linha: number; n: number }[] = [];
 
   // ---------- clientes ----------
   const gCli = agrupar(comTempo, e => e.cliente, meta);
   const rank = gCli.filter(g => g.n >= minEnt).sort((a, b) => media(b.medidas) - media(a.medidas)).slice(0, 15);
   let ini = r;
   r = bloco(ws, r, `Clientes que mais demoram na descarga (média por entrega, mínimo ${minEnt} entregas)`, cabGrupo("Cliente"), rank.map(g => linhaGrupo(g)), fmtGrupo, meta);
-  if (rank.length) graficos.push({ titulo: "Clientes que mais demoram (média em horas)", tipo: ExcelScript.ChartType.barClustered, linha: ini + 2, n: Math.min(10, rank.length) });
+  if (rank.length) graficos.push({ titulo: "Clientes que mais demoram (média em horas)", tipo: "barra", linha: ini + 2, n: Math.min(10, rank.length) });
 
   const tot = gCli.slice().sort((a, b) => b.total - a.total).slice(0, 10);
   r = bloco(ws, r, "Clientes com mais horas paradas no total (onde a espera pesa mais)",
@@ -254,7 +254,7 @@ function atualizarPainel(wb: ExcelScript.Workbook, tabela: ExcelScript.Table, ag
   ini = r;
   const gGer = porMedia(agrupar(comTempo, e => e.gerente || "(sem gerente)", meta));
   r = bloco(ws, r, "Por gerente (do cliente)", cabGrupo("Gerente"), gGer.map(g => linhaGrupo(g)), fmtGrupo, meta);
-  if (gGer.length) graficos.push({ titulo: "Tempo médio por gerente (h)", tipo: ExcelScript.ChartType.barClustered, linha: ini + 2, n: Math.min(12, gGer.length) });
+  if (gGer.length) graficos.push({ titulo: "Tempo médio por gerente (h)", tipo: "barra", linha: ini + 2, n: Math.min(12, gGer.length) });
   r = bloco(ws, r, "Por negócio", cabGrupo("Negócio"), porMedia(agrupar(comTempo, e => e.negocio || "(sem negócio)", meta)).map(g => linhaGrupo(g)), fmtGrupo, meta);
   r = bloco(ws, r, "Por transportadora", cabGrupo("Transportadora"), porMedia(agrupar(comTempo, e => e.transp || "(sem transportadora)", meta)).slice(0, 15).map(g => linhaGrupo(g)), fmtGrupo, meta);
   r = bloco(ws, r, "Por tipo de veículo", cabGrupo("Tipo de veículo"), porMedia(agrupar(comTempo, e => e.tipo || "(sem tipo)", meta)).map(g => linhaGrupo(g)), fmtGrupo, meta);
@@ -274,7 +274,7 @@ function atualizarPainel(wb: ExcelScript.Workbook, tabela: ExcelScript.Table, ag
   ini = r;
   r = bloco(ws, r, "Distribuição do tempo de espera", ["Faixa", "Entregas", "% do total"],
     FX.map((f, i) => [f, cont[i], comTempo.length ? cont[i] / comTempo.length : 0]), ["@", "0", "0%"], meta, -1);
-  if (comTempo.length) graficos.push({ titulo: "Entregas por faixa de espera", tipo: ExcelScript.ChartType.columnClustered, linha: ini + 2, n: FX.length });
+  if (comTempo.length) graficos.push({ titulo: "Entregas por faixa de espera", tipo: "coluna", linha: ini + 2, n: FX.length });
 
   const seg = ate - ((diaSemana(ate) + 6) % 7); // segunda-feira da semana do "Até"
   const semanas: Valor[][] = [];
@@ -285,12 +285,16 @@ function atualizarPainel(wb: ExcelScript.Workbook, tabela: ExcelScript.Table, ag
   ini = r;
   r = bloco(ws, r, "Evolução semanal (últimas 12 semanas, semana começando na segunda)", ["Semana de", "Média (h)", "Entregas", "% acima meta", "Com diária"],
     semanas, ["@", "0.0", "0", "0%", "0"], meta);
-  graficos.push({ titulo: "Tempo médio por semana (h)", tipo: ExcelScript.ChartType.lineMarkers, linha: ini + 2, n: 12 });
+  graficos.push({ titulo: "Tempo médio por semana (h)", tipo: "linha", linha: ini + 2, n: 12 });
 
   // gráficos à direita
   let gy = 4;
   graficos.forEach(g => {
-    const ch = ws!.addChart(g.tipo, ws!.getRangeByIndexes(g.linha, 1, g.n, 2), ExcelScript.ChartSeriesBy.columns);
+    const fonte = ws!.getRangeByIndexes(g.linha, 1, g.n, 2);
+    // (o Office Scripts não deixa guardar o tipo do gráfico numa variável)
+    const ch = g.tipo === "linha" ? ws!.addChart(ExcelScript.ChartType.lineMarkers, fonte, ExcelScript.ChartSeriesBy.columns)
+      : g.tipo === "coluna" ? ws!.addChart(ExcelScript.ChartType.columnClustered, fonte, ExcelScript.ChartSeriesBy.columns)
+      : ws!.addChart(ExcelScript.ChartType.barClustered, fonte, ExcelScript.ChartSeriesBy.columns);
     ch.getTitle().setText(g.titulo); ch.getLegend().setVisible(false);
     ch.setPosition(`K${gy + 1}`, `R${gy + 18}`); gy += 20;
   });
