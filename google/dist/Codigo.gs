@@ -13,15 +13,28 @@ function doGet() {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
+/** funções que a tela pode chamar (as demais ficam só no servidor) */
+const PERMITIDAS = ["getEquipe", "setup", "hash", "getData", "importarBase", "editarViagem", "registrar", "getHistorico", "desarquivar",
+  "getExport", "listCad", "saveCad", "delCad", "importCad", "saveConfig"];
+const MAX_ERROS = 5, BLOQUEIO_S = 15 * 60;   // 5 PINs errados → nome bloqueado por 15 minutos
+
 /** chamada única da tela: api("getData", [cred]) */
 function api(fn, args) {
+  if (PERMITIDAS.indexOf(fn) < 0) throw new Error("Função não permitida: " + fn);
+  args = args || [];
+  const cred = args[0], nome = cred && typeof cred === "object" ? String(cred.nome || "").trim().toUpperCase() : "";
+  const cache = CacheService.getScriptCache(), chave = "erros:" + nome;
+  if (nome && Number(cache.get(chave) || 0) >= MAX_ERROS) throw new Error("PIN inválido. Muitas tentativas erradas: aguarde 15 minutos.");
   const leitura = /^(getEquipe|getData|getHistorico|getExport|listCad|hash)$/.test(fn);
-  if (typeof ExcelBackend[fn] !== "function" || fn.charAt(0) === "_") throw new Error("Função desconhecida: " + fn);
   const lock = LockService.getScriptLock();
   if (!leitura) lock.waitLock(30000);
   try {
-    const r = ExcelBackend[fn].apply(null, args || []);
+    const r = ExcelBackend[fn].apply(null, args);
+    if (nome) cache.remove(chave);
     return r === undefined ? null : JSON.parse(JSON.stringify(r));
+  } catch (e) {
+    if (nome && /PIN/.test(e && e.message)) cache.put(chave, String(Number(cache.get(chave) || 0) + 1), BLOQUEIO_S);
+    throw e;
   } finally { if (!leitura) lock.releaseLock(); }
 }
 

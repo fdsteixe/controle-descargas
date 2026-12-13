@@ -30,7 +30,7 @@ const ExcelBackend = (() => {
     tConfig:           {aba:"Config",              cols:["Parâmetro","Valor"]}
   };
   const CAD = {veic:"tVeiculos", transp:"tTransportadoras", ger:"tGerentes", neg:"tNegocios", status:"tStatus", sup:"tSupervisorGerente", item:"tItens", eq:"tEquipe"};
-  const ADM = new Set(["eq","sup","item"]);
+  const ADM = new Set(["eq"]);   // só a Equipe é exclusiva do administrador
   const STATUS_PADRAO = ["Em rota","Aguardando descarga","Descarregando","Retido","Devolução","Finalizada"];
   const NEG_PADRAO = [["ALIM. PREP.","Nelson Gabriel Fecher Junior"],["IN NATURA","Luiz Claudio Dias De Oliveira"]];
 
@@ -276,7 +276,7 @@ const ExcelBackend = (() => {
       return run(ctx => {
         garantir(ctx);
         const L = ler(ctx, ["tEquipe","tViagens","tClientes","tVeiculos","tTransportadoras","tGerentes","tNegocios","tConfig"]);
-        admin(L.tEquipe, cred);
+        usuario(L.tEquipe, cred);   // operador também importa a base
         const sup = juntar(lerGrande(ctx, "tSupervisorGerente"), baseDe(ctx, "sup", true), 2), it = juntar(lerGrande(ctx, "tItens"), baseDe(ctx, "item", true), 3);
         const hv = lerGrande(ctx, "tHistViagens", "Viagem"), bTr = baseDe(ctx, "transp", true), bGer = baseDe(ctx, "ger", true);
         const mSup = mapaJ(sup, 1), mIt = mapaJ(it, 2), fin = new Set(hv.map(x => S(x.r[0])));
@@ -476,7 +476,7 @@ const ExcelBackend = (() => {
       if (t === "veic") vals.forEach(r => { r[0] = r[0].toUpperCase(); r[1] = r[1].toUpperCase(); });
       if (!vals.length) throw new Error("Nenhuma linha válida");
       run(ctx => {
-        const L = ler(ctx, ["tEquipe"]); admin(L.tEquipe, cred);
+        const L = ler(ctx, ["tEquipe"]); usuario(L.tEquipe, cred);
         substituir(ctx, n, vals);
         const extra = {veic:["tTransportadoras", 2], sup:["tGerentes", 1], item:["tNegocios", 2]}[t];
         if (extra) { const E = ler(ctx, [extra[0]]); garanteQ(ctx, extra[0], E[extra[0]], E._inf[extra[0]], vals.map(r => r[extra[1]])); ctx.sync(); }

@@ -29,7 +29,8 @@ function criarSheets(){
     LockService: { getScriptLock: () => ({ waitLock(){}, releaseLock(){} }) },
     Utilities: { DigestAlgorithm: {SHA_256: "sha256"}, Charset: {UTF_8: "utf8"},
       computeDigest: (alg, s) => Array.from(crypto.createHash("sha256").update(s, "utf8").digest()).map(b => b > 127 ? b - 256 : b) },
-    HtmlService: {}, Logger: { log(){} }
+    HtmlService: {}, Logger: { log(){} },
+    CacheService: { getScriptCache: () => { const m = (globalThis.__cache = globalThis.__cache || {}); return { get: k => m[k] ?? null, put: (k, v) => { m[k] = v; }, remove: k => { delete m[k]; } }; } }
   };
   return { ss, globais, ops: () => ops, abas };
 }
@@ -38,10 +39,10 @@ function carregarGas(dist, abasBase){
   const fs = require("fs"), vm = require("vm"), M = criarSheets();
   for (const n in (abasBase || {})) { const a = M.ss.insertSheet(n); abasBase[n].forEach((l, i) => l.forEach((v, j) => { if (v !== "" && v != null) a.g[i] = a.g[i] || [], a.g[i][j] = v instanceof Date ? (v.getTime() - 3*3600e3)/864e5 + 25569 : v; })); }
   const ctx = Object.assign({ console }, M.globais); vm.createContext(ctx);
-  const code = fs.readFileSync(dist + "/Backend.gs", "utf8") + "\n" + fs.readFileSync(dist + "/Codigo.gs", "utf8") + "\n;this.ExcelBackend = ExcelBackend; this.api = api;";
+  const code = fs.readFileSync(dist + "/Backend.gs", "utf8") + "\n" + fs.readFileSync(dist + "/Codigo.gs", "utf8") + "\n;this.ExcelBackend = ExcelBackend; this.api = api; this.PERMITIDAS = PERMITIDAS;";
   vm.runInContext(code, ctx);
   /* B com a mesma interface do ExcelBackend, mas passando pelo api() do servidor (JSON, trava) */
-  const B = new Proxy({}, { get: (_, fn) => fn === "SCH" ? ctx.ExcelBackend.SCH : (...a) => Promise.resolve().then(() => { const o0 = M.ops(); const r = ctx.api(fn, JSON.parse(JSON.stringify(a))); if (process.env.OPS) console.log("   [ops]", fn, M.ops() - o0); return r == null ? r : JSON.parse(JSON.stringify(r)); }) });
-  return { B, M };
+  const B = new Proxy({}, { get: (_, fn) => fn === "SCH" ? ctx.ExcelBackend.SCH : (...a) => Promise.resolve().then(() => { const o0 = M.ops(); const r = ctx.PERMITIDAS.includes(fn) ? ctx.api(fn, JSON.parse(JSON.stringify(a))) : ctx.ExcelBackend[fn](...a); if (process.env.OPS) console.log("   [ops]", fn, M.ops() - o0); return r == null ? r : JSON.parse(JSON.stringify(r)); }) });
+  return { B, M, ctx };
 }
 module.exports = { criarSheets, carregarGas };

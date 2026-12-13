@@ -109,7 +109,7 @@ body.semMenu main, body.semMenu .main{padding-left:56px}
     <button data-v="painel" class="on">Painel</button>
     <button data-v="resumo">Resumo</button>
     <div class="sep"></div>
-    <button data-v="importar" class="adm">Importar base</button>
+    <button data-v="importar">Importar base</button>
     <button data-v="cadastros">Cadastros</button>
     <button data-v="historico">Histórico</button>
     <div class="who"><span>Logado como<br></span><b id="meNome"></b> <span id="mePerfil"></span><br><button id="sair">Sair</button></div>
@@ -373,7 +373,7 @@ $("#lOk").onclick = async () => { const n = primeiro ? $("#lNovo").value.trim() 
   primeiro = false; S.set("dsc2.cred", JSON.stringify(cred)); S.set("dsc2.ultimo", n); $("#lPin").value = ""; load(); };
 $("#lPin").onkeydown = e => { if (e.key === "Enter") $("#lOk").click(); };
 $("#sair").onclick = () => { cred = null; S.set("dsc2.cred",""); lock(); };
-function show(v){ if (v !== "lock" && D && !D.admin && v === "importar") v = "painel";
+function show(v){ 
   view = v; $$(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + v)); $$("#nav button[data-v]").forEach(b => b.classList.toggle("on", b.dataset.v === v));
   if (v !== "lock") S.set("dsc2.view", v);
   if (v === "cadastros") renderCad(); if (v === "historico") { buscaHist(); if (D) $("#eAl").value = D.alertaH; }
@@ -693,9 +693,9 @@ const CAD = {
   ger:    {rot:"Gerentes", desc:"Gerente → diretor vem da grade DIRETOR/GERENTE da aba ESTRUTURA COMERCIAL. Aqui você complementa (usado no Resumo por diretor). Gerentes novos da base Ravex entram sozinhos.", cols:["Gerente","Diretor"], imp:{Gerente:["GERENTE","Gerente","NM_TATICO"], Diretor:["DIRETOR","Diretor"]}},
   neg:    {rot:"Negócios", desc:"Lista do campo Negócio. Diretor fixo: quando preenchido, vale para todo o negócio no Resumo (ex.: ALIM. PREP. → Nelson).", cols:["Negócio","Diretor fixo"]},
   status: {rot:"Status", desc:"Opções do campo Status da viagem.", cols:["Status"]},
-  sup:    {rot:"Supervisor → gerente", desc:"Vem da aba ESTRUTURA COMERCIAL (NM_SUPERVISOR → NM_TATICO). Aqui você complementa ou corrige.", cols:["Supervisor","Gerente"], adm:1, imp:{Supervisor:["NM_SUPERVISOR","Supervisor"], Gerente:["NM_TATICO","Gerente"]}},
-  item:   {rot:"Itens → negócio", desc:"Vem da aba BASE ITENS (Cd Item → NEGOCIO AGRUP). Aqui você complementa itens novos ou corrige o negócio.", cols:["Cd Item","Descrição","Negócio"], adm:1, imp:{"Cd Item":["Cd Item","Código item"], "Descrição":["Nm Item","Descrição"], "Negócio":["NEGOCIO AGRUP","Negócio"]}},
-  eq:     {rot:"Equipe", desc:"Quem entra no app. Administrador importa base e cadastra regras; operador lança horários e edita viagens.", cols:["Nome","PIN","Perfil"], adm:1}
+  sup:    {rot:"Supervisor → gerente", desc:"Vem da aba ESTRUTURA COMERCIAL (NM_SUPERVISOR → NM_TATICO). Aqui você complementa ou corrige.", cols:["Supervisor","Gerente"], imp:{Supervisor:["NM_SUPERVISOR","Supervisor"], Gerente:["NM_TATICO","Gerente"]}},
+  item:   {rot:"Itens → negócio", desc:"Vem da aba BASE ITENS (Cd Item → NEGOCIO AGRUP). Aqui você complementa itens novos ou corrige o negócio.", cols:["Cd Item","Descrição","Negócio"], imp:{"Cd Item":["Cd Item","Código item"], "Descrição":["Nm Item","Descrição"], "Negócio":["NEGOCIO AGRUP","Negócio"]}},
+  eq:     {rot:"Equipe", desc:"Quem entra no app. Administrador cadastra a equipe e muda o alerta; operador importa a base, lança horários, edita viagens e mexe nos demais cadastros.", cols:["Nome","PIN","Perfil"], adm:1}
 };
 let cadEdit = null, cadRows = [], cadT = null;
 function renderCad(){ if (!D) return; if (CAD[cadTipo].adm && !D.admin) cadTipo = "veic";

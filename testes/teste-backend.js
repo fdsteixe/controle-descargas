@@ -11,7 +11,7 @@ if (process.env.MODELO) { const wm = XLSX0.read(require("fs").readFileSync(proce
     assert.deepStrictEqual(g[0], sc.cols, "cabeçalho da aba " + sc.aba); return [n, sc.aba, sc.cols, g.slice(1)]; }); }
 // GAS=1: testa o web app do Google (google/dist) com o Planilhas Google simulado
 let M, B;
-if (process.env.GAS) { const G = require("./mock-sheets").carregarGas(require("path").join(__dirname, "../google/dist"), abasBase); B = G.B;
+if (process.env.GAS) { const G = require("./mock-sheets").carregarGas(require("path").join(__dirname, "../google/dist"), abasBase); B = G.B; global.__G = G;
   M = {ops: G.M.ops, wb:{get tabs(){ const o = {}; G.M.abas.forEach(a => o[a.getName()] = {name:a.getName(), rows:{length: Math.max(0, a.getLastRow() - 1)}}); return o; }}}; }
 else { M = criarExcel(abasBase, tabelas); global.Excel = M.Excel; B = require("../app/excel-backend.js").ExcelBackend; }
 const {Logica} = require("../app/logica.js");
@@ -119,12 +119,18 @@ const espera = async (p, re) => { try { await p; } catch(e) { assert.match(e.mes
   const lc2 = await B.listCad(cred, "item", "COSTELA"); assert.ok(lc2.achados > 0); passo(`busca no cadastro de itens: ${lc2.achados} de ${lc2.total}`);
   await B.saveCad(cred, "eq", {Nome:"Operador Um", PIN:"4321", Perfil:"Operador"}, "");
   const op = {nome:"Operador Um", h: await B.hash("Operador Um", "4321")}; const Dop = await B.getData(op); assert.strictEqual(Dop.admin, false);
-  await espera(B.importarBase(op, G.ts, G.info), /administradores/); await espera(B.saveCad(op, "item", {"Cd Item":"1"}, ""), /administradores/); passo("operador entra, mas não importa base nem mexe em itens");
+  await B.importarBase(op, G.ts, G.info); await B.saveCad(op, "item", {"Cd Item":"1", "Descrição":"Teste", "Negócio":"KIT"}, ""); await B.delCad(op, "item", "1");
+  await espera(B.saveCad(op, "eq", {Nome:"Fulano", PIN:"1", Perfil:"Operador"}, ""), /administradores/); passo("operador importa base e mexe em itens, mas não na equipe");
   await B.saveCad(op, "transp", {Transportadora:"Nova Transp"}, ""); passo("operador cadastra transportadora");
   await B.delCad(cred, "transp", "Nova Transp"); passo("excluir cadastro");
   await espera(B.delCad(cred, "eq", "Felipe"), /próprio/); passo("não exclui o próprio usuário");
   await B.saveConfig(cred, {alertaH: 6}); D = await B.getData(cred); assert.strictEqual(D.alertaH, 6); passo("parâmetro de alerta salvo");
   // viagem sem placa entra com alerta
   const semP = G.ts.filter(t => !t.placa).length; console.log("   viagens sem placa na base:", semP);
+  if (process.env.GAS) { const c = global.__G.ctx;
+    assert.throws(() => c.api("reaplicar", []), /não permitida/); assert.throws(() => c.api("exportarParaAba", ["x", [], []]), /não permitida/);
+    for (let i = 0; i < 5; i++) assert.throws(() => c.api("getData", [{nome:"Felipe", h:"errado"}]), /PIN/);
+    assert.throws(() => c.api("getData", [cred]), /15 minutos/); global.__cache = {}; c.api("getData", [cred]);
+    passo("web app: funções internas bloqueadas; 5 PINs errados bloqueiam o nome por 15 min"); }
   console.log(`\nTODOS OS ${ok} TESTES PASSARAM · operações no Excel simulado: ${M.ops()} · linhas: ` + Object.values(M.wb.tabs).map(t => t.name + "=" + t.rows.length).join(" "));
 })().catch(e => { console.error("✘ FALHOU:", e); process.exit(1); });
