@@ -24,7 +24,7 @@ const COLS = ["Chave", "Viagem", "Placa", "Tipo veículo", "Transportadora", "Op
 const DATAS = ["Início real", "Finalizada em", "Chegada", "Saída", "Copiado em"];
 const MARGEM = 300; // linhas relidas do Google por segurança (viagens reabertas e finalizadas de novo)
 
-function main(workbook: ExcelScript.Workbook, viagensJson: string = "", clientesJson: string = ""): Resultado {
+function main(workbook: ExcelScript.Workbook, viagensJson?: string, clientesJson?: string): Resultado {
   const tabela = garantirTabela(workbook);
   const cab = tabela.getHeaderRowRange().getValues()[0].map(x => String(x));
   const iCol = (nome: string) => cab.indexOf(nome);
@@ -111,7 +111,7 @@ function formatar(t: ExcelScript.Table) {
   const h = t.getColumnByName("Horas no cliente"); if (h) h.getRangeBetweenHeaderAndTotal().setNumberFormat("0.00");
 }
 
-function lerJson(s: string): Linha[] {
+function lerJson(s?: string): Linha[] {
   if (!s) return [];
   const x = JSON.parse(s) as Linha[] | { value: Linha[] };
   if (Array.isArray(x)) return x;
