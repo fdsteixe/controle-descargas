@@ -220,6 +220,7 @@ body.semMenu main, body.semMenu .main{padding-left:56px}
   <div class="fld"><label for="eSt">Status</label><select id="eSt"></select></div>
   <div class="fld"><label>Negócio <span class="sm">(pode marcar mais de um · o 1º é o de maior peso e é o que conta no Resumo)</span></label><div class="picks" id="eNeg"></div></div>
   <div class="fld"><label>Gerente <span class="sm">(pode marcar mais de um · o 1º é o de maior peso e é o que conta no Resumo)</span></label><input id="eGq" placeholder="Filtrar gerentes…" style="width:100%;margin-bottom:6px"><div class="picks" id="eGer"></div></div>
+  <div class="fld hide" id="eChgW"><label>Registros de chegada <span class="sm">(lançou errado? limpe e registre de novo no painel)</span></label><div id="eChg" style="display:flex;flex-direction:column;gap:6px"></div></div>
   <div class="row"><button class="btn gh" id="eNo" style="flex:1">Voltar</button><button class="btn pri" id="eOk" style="flex:1">Salvar viagem</button></div>
   <datalist id="dlPl"></datalist><datalist id="dlTr"></datalist>
 </div></div>
@@ -559,7 +560,7 @@ document.addEventListener("click", e => {
   const sts = [...new Set(D.listas.status.concat(v.st ? [v.st] : []))];
   $("#eSt").innerHTML = sts.map(s => `<option ${s===v.st?"selected":""}>${esc(s)}</option>`).join("");
   const negOpts = [...new Set(D.listas.neg.map(x => x[0]).concat(v.negs))]; picks($("#eNeg"), negOpts, ed.negs);
-  $("#eGq").value = ""; desenhaGer(); avisoEd();
+  $("#eGq").value = ""; desenhaGer(); avisoEd(); desenhaChg();
   $("#mEd").classList.add("open");
 });
 function desenhaGer(){ const q = norm($("#eGq").value); const opts = [...new Set(D.listas.ger.map(x => x[0]).concat(ed.v.gers))].sort((a,b) => a.localeCompare(b));
@@ -579,6 +580,20 @@ function avisoEd(){ const pl = $("#ePl").value.trim(), tr = $("#eTr").value.trim
   const prev = {pl: $("#eCadPl") && $("#eCadPl").checked, tp: $("#eCadTp") && $("#eCadTp").value, tr: $("#eCadTr") && $("#eCadTr").checked};
   av.innerHTML = h.join(""); av.classList.toggle("hide", !h.length);
   if ($("#eCadPl") && prev.pl === false) $("#eCadPl").checked = false; if ($("#eCadTp") && prev.tp) $("#eCadTp").value = prev.tp; if ($("#eCadTr") && prev.tr === false) $("#eCadTr").checked = false; }
+function desenhaChg(){ const cs = ed.v.cls.filter(c => c.chg);
+  $("#eChgW").classList.toggle("hide", !cs.length);
+  $("#eChg").innerHTML = cs.map(c => `<div class="row" style="justify-content:space-between;border:1px solid var(--line);border-radius:8px;padding:6px 10px">
+    <span><b>${esc(c.cli)}</b><br><span class="sm">Chegada ${fmt(c.chg)}${c.chgPor ? " (" + esc(c.chgPor) + ")" : ""}${c.sai ? " · Saída " + fmt(c.sai) : ""}</span></span>
+    <button type="button" class="btn gh" data-limpa="${esc(c.k)}">Limpar chegada</button></div>`).join(""); }
+$("#eChg").onclick = async e => {
+  const b = e.target.closest("[data-limpa]"); if (!b) return; const c = ed.v.cls.find(x => x.k === b.dataset.limpa); if (!c) return;
+  if (!await confirmar(`Limpar a chegada de ${c.cli}${c.sai ? " (a saída também será apagada)" : ""}? O cliente volta para "sem chegada".`)) return;
+  b.disabled = true;
+  try { const h = {chegada:""}; if (c.sai) h.saida = "";
+    const r = await api("registrar", cred, c.k, h, "chegada apagada (lançamento errado)"); Object.assign(c, r);
+    desenhaChg(); toast("Chegada apagada"); render(); load(true); }
+  catch(err){ toast(msg(err), true); b.disabled = false; }
+};
 $("#eNo").onclick = () => $("#mEd").classList.remove("open");
 $("#mEd").onclick = e => { if (e.target.id === "mEd") $("#mEd").classList.remove("open"); };
 $("#eOk").onclick = async () => {

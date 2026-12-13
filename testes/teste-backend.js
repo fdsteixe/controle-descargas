@@ -88,6 +88,8 @@ const espera = async (p, re) => { try { await p; } catch(e) { assert.match(e.mes
   D = await B.getData(cred); let v = D.viagens.find(x => x.v === vx.v); assert.strictEqual(v.st, "Aguardando descarga"); passo("chegada registrada → status automático 'Aguardando descarga'");
   await espera(B.registrar(cred, k1, {saida: agora - 6*36e5}, ""), /antes da chegada/); passo("saída antes da chegada é recusada");
   r = await B.registrar(cred, k1, {saida: agora - 2*36e5}, ""); D = await B.getData(cred); v = D.viagens.find(x => x.v === vx.v); assert.strictEqual(v.st, "Em rota"); passo("saída do 1º cliente → volta para 'Em rota'");
+  r = await B.registrar(cred, k1, {chegada:"", saida:""}, "chegada apagada"); assert.strictEqual(r.chg, null); assert.strictEqual(r.sai, null); assert.strictEqual(r.chgPor, "");
+  await B.registrar(cred, k1, {chegada: agora - 5*36e5}, ""); r = await B.registrar(cred, k1, {saida: agora - 2*36e5}, ""); passo("limpar chegada (e saída) do cliente e lançar de novo");
   await B.editarViagem(cred, vx.v, {placa:"abc1d23", transp:"Transp Teste", status:"Retido", negs:["IN NATURA","ALIM. PREP."], gers:["G1","G2"]});
   await B.registrar(cred, k2, {chegada: agora - 1*36e5}, "");
   D = await B.getData(cred); v = D.viagens.find(x => x.v === vx.v);
