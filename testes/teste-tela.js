@@ -51,7 +51,17 @@ const srv = http.createServer((q, r) => { const f = path.join(raiz, decodeURICom
   await pg.click("#pPend"); await pg.waitForTimeout(200); await pg.screenshot({path:out + "/09-pendencias.png"});
   // resumo
   await pg.click('#nav button[data-v="resumo"]'); await pg.waitForTimeout(300); await pg.screenshot({path:out + "/10-resumo.png", fullPage:true});
-  // histórico / saída final
+  await pg.click("#rImg"); await pg.waitForSelector("#mImg.open", {timeout:30000}); await pg.waitForTimeout(300); await pg.screenshot({path:out + "/10b-imagem-modal.png"});
+  const src = await pg.getAttribute("#iImg", "src"); fs.writeFileSync(out + "/10c-imagem-resumo.png", Buffer.from(src.split(",")[1], "base64")); await pg.click("#iNo");
+  await pg.check("#rLemb"); console.log("lembrete:", await pg.textContent("#rLembP"));
+  // lembrete dispara: simula último aviso há 4h
+  await pg.evaluate(() => localStorage.setItem("dsc2.lembUlt", String(Date.now() - 4*36e5)));
+  await pg.waitForSelector("#mImg.open", {timeout:40000}); console.log("lembrete abriu:", await pg.textContent("#iT")); await pg.click("#iNo");
+  // filtro de monitor
+  await pg.click('#nav button[data-v="painel"]'); const op = await pg.$$eval("#pMon option", o => o[1].value); await pg.selectOption("#pMon", op); await pg.waitForTimeout(200);
+  console.log("monitor", op, "→ cards:", await pg.$$eval("#pList .vc", x => x.length), "·", await pg.textContent("#pLead"));
+  await pg.screenshot({path:out + "/09b-filtro-monitor.png"}); await pg.selectOption("#pMon", "");
+    // histórico / saída final
   await pg.click('#nav button[data-v="historico"]'); await pg.waitForTimeout(500); await pg.screenshot({path:out + "/11-historico.png", fullPage:true});
   // tela larga
   await pg.setViewportSize({width:1400, height:900}); await pg.click('#nav button[data-v="painel"]'); await pg.waitForTimeout(400);

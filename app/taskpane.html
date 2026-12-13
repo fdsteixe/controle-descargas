@@ -122,7 +122,7 @@ input,select{border:1px solid var(--line);border-radius:10px;padding:10px 12px;f
     <!-- PAINEL -->
     <section class="view" id="v-painel">
       <div class="hd"><div><h1>Viagens em andamento</h1><p class="lead" id="pLead"></p></div>
-        <div class="row"><label for="pQ" class="hide">Buscar</label><input id="pQ" placeholder="Viagem, placa, cliente, gerente…" style="width:260px">
+        <div class="row"><label for="pMon" class="hide">Monitor</label><select id="pMon" title="Filtrar pelo monitor (operador) da viagem"></select><label for="pQ" class="hide">Buscar</label><input id="pQ" placeholder="Viagem, placa, cliente, gerente…" style="width:260px">
           <button class="btn gh" id="pExp">Expandir tudo</button><button class="btn gh" id="pWa">Copiar para WhatsApp</button></div></div>
       <div class="cards" id="pCards"></div>
       <button class="warn hide" id="pPend" style="cursor:pointer;text-align:left;font:inherit"></button>
@@ -136,7 +136,9 @@ input,select{border:1px solid var(--line);border-radius:10px;padding:10px 12px;f
 
     <!-- RESUMO -->
     <section class="view" id="v-resumo">
-      <div class="hd"><div><h1>Pendentes de descarga</h1><p class="lead" id="rLead"></p></div><button class="btn gh" id="rWa">Copiar para WhatsApp</button></div>
+      <div class="hd"><div><h1>Pendentes de descarga</h1><p class="lead" id="rLead"></p></div><div class="row"><button class="btn pri" id="rImg">Imagem para WhatsApp</button><button class="btn gh" id="rWa">Copiar como texto</button></div></div>
+      <div class="box row" style="padding:10px 14px;gap:8px"><label class="row" style="gap:6px"><input type="checkbox" id="rLemb"> Lembrar de enviar a imagem a cada</label>
+        <input id="rLembH" type="number" min="1" max="12" value="3" style="width:64px;padding:6px 8px"><span>h</span><span class="sm" id="rLembP"></span></div>
       <div id="rTabs"></div>
     </section>
 
@@ -214,6 +216,15 @@ input,select{border:1px solid var(--line);border-radius:10px;padding:10px 12px;f
   <div class="row"><button class="btn gh" id="eNo" style="flex:1">Voltar</button><button class="btn pri" id="eOk" style="flex:1">Salvar viagem</button></div>
   <datalist id="dlPl"></datalist><datalist id="dlTr"></datalist>
 </div></div>
+<!-- modal imagem do resumo -->
+<div class="modal" id="mImg"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="iT" style="max-width:640px">
+  <div><h3 id="iT">Imagem do Resumo</h3><p class="sm" id="iP" style="margin:4px 0 0">Copie e cole no grupo do WhatsApp (Ctrl+V).</p></div>
+  <img id="iImg" alt="Resumo de pendentes de descarga" style="width:100%;border:1px solid var(--line);border-radius:8px">
+  <p class="sm" style="margin:0">Se o botão não copiar, clique com o botão direito na imagem → <b>Copiar imagem</b>.</p>
+  <div class="row"><button class="btn gh" id="iNo" style="flex:1">Fechar</button><button class="btn ok" id="iCop" style="flex:1">Copiar imagem</button></div>
+</div></div>
+<style>#capRes .rt td,#capRes .rt th{position:static!important;font-size:13px;padding:8px 7px}</style>
+<div id="capRes" style="position:fixed;left:-12000px;top:0;width:940px;padding:18px;background:#EEF1F4"></div>
 <!-- modal confirmação (window.confirm não funciona dentro do Excel) -->
 <div class="modal" id="mConf"><div class="dlg" role="dialog" aria-modal="true" style="max-width:400px">
   <p id="cfT" style="margin:0;font-size:14.5px"></p>
@@ -316,11 +327,15 @@ const negsTxt = v => v.negs.length ? v.negs.join(" / ") : "–", gersTxt = v => 
 /* ============================ PAINEL ============================ */
 function renderPainel(){
   const t = Date.now(), hoje = new Date(); hoje.setHours(0,0,0,0);
-  const vs = D.viagens.map(v => ({...v, I: info(v)}));
+  const mons = [...new Set(D.viagens.map(v => v.op).filter(Boolean))].sort((a,b) => a.localeCompare(b));
+  let mon = S.get("dsc2.mon"); if (mon && mon !== "__sem" && !mons.some(m => norm(m) === norm(mon))) mon = "";
+  $("#pMon").innerHTML = `<option value="">Monitor: todos</option>` + mons.map(m => `<option ${norm(m)===norm(mon)?"selected":""} value="${esc(m)}">${esc(m)} (${D.viagens.filter(v => norm(v.op) === norm(m)).length})</option>`).join("")
+    + (D.viagens.some(v => !v.op) ? `<option value="__sem" ${mon==="__sem"?"selected":""}>Sem monitor</option>` : "");
+  const vs = D.viagens.filter(v => !mon || (mon === "__sem" ? !v.op : norm(v.op) === norm(mon))).map(v => ({...v, I: info(v)}));
   const agCli = vs.filter(v => v.I.ag.length).length, esperas = vs.filter(v => v.I.ag.length).map(v => v.I.espera), npend = vs.filter(v => v.I.pend.length).length;
   $("#pPend").classList.toggle("hide", !npend);
   $("#pPend").innerHTML = `<b>⚠ ${npend} viage${npend>1?"ns":"m"} com pendência de placa ou transportadora</b><span>${["Sem placa","Placa sem cadastro","Sem transportadora","Transportadora sem cadastro"].map(k => [k, vs.filter(v => v.I.pend.includes(k)).length]).filter(x => x[1]).map(x => x[0] + ": " + x[1]).join(" · ")} — toque aqui para ver só essas e completar no ✎.</span>`;
-  $("#pLead").textContent = `Atualizado às ${new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})} · atualiza a cada minuto` + (D.ultImp ? ` · base Ravex importada ${fmt(D.ultImp)}` : "");
+  $("#pLead").textContent = (S.get("dsc2.mon") ? `Monitor: ${S.get("dsc2.mon") === "__sem" ? "sem monitor" : S.get("dsc2.mon")} · ` : "") + `Atualizado às ${new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})} · atualiza a cada minuto` + (D.ultImp ? ` · base Ravex importada ${fmt(D.ultImp)}` : "");
   const k = [["Viagens em andamento", vs.length, "#1B2952", "#1B2952"], ["Aguardando descarga", agCli, "#E8A33D", "#8A5A06"],
     [`Acima de ${D.alertaH}h no cliente`, esperas.filter(h => h >= D.alertaH).length, "#E8A33D", "#8A5A06"], ["Com diária (24h+)", esperas.filter(h => h >= 24).length, "#D6473F", "#B4362F"],
     ["Pendência de cadastro", npend, "#D6473F", "#B4362F"]];
@@ -416,6 +431,7 @@ $("#pBody").onclick = e => {
 $("#pPend").onclick = () => { fil = "__pd"; renderPainel(); };
 $("#pFil").onclick = e => { const b = e.target.closest("[data-fil]"); if (b) { fil = b.dataset.fil; renderPainel(); } };
 $("#pQ").oninput = renderPainel;
+$("#pMon").onchange = () => { S.set("dsc2.mon", $("#pMon").value); renderPainel(); };
 $("#pExp").onclick = () => { const todas = D.viagens.filter(v => v.cls.length > 1).map(v => v.v);
   if (todas.every(v => abertas.has(v))) { abertas.clear(); $("#pExp").textContent = "Expandir tudo"; } else { todas.forEach(v => abertas.add(v)); $("#pExp").textContent = "Recolher tudo"; } renderPainel(); };
 $("#pWa").onclick = () => { const t = Date.now(), ag = [];
@@ -536,6 +552,38 @@ $("#rWa").onclick = () => { const R = resumoDados(); let t = `📊 *PENDENTES DE
   const bl = (tit, ls) => { t += `\n*${tit}*\n`; let n0 = null; ls.forEach(g => { if (g.neg !== n0) { t += `_${g.neg}_\n`; n0 = g.neg; }
     t += `${g.max>=24?"🔴":g.max>=D.alertaH?"🟡":"🟢"} ${g.nome}: *${g.tot}* (${g.c.map((n,i) => n ? DIAS[i].toLowerCase()+": "+n : "").filter(Boolean).join(" · ")}) — maior ${dur(g.max)}\n`; }); };
   bl("POR DIRETOR", R.dir); bl("POR GERENTE", R.ger); copiar(t); };
+
+/* ---- imagem do resumo (para colar no WhatsApp) ---- */
+let imgBlob = null, h2c = null;
+async function gerarImagem(){
+  if (!h2c) h2c = carregaJs("lib/html2canvas.min.js").catch(e => { h2c = null; throw new Error("Não consegui carregar o gerador de imagem"); });
+  await h2c; const R = resumoDados(), cap = $("#capRes");
+  cap.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:12px"><div><div style="font:600 26px Oswald,'Arial Narrow',sans-serif;color:#1B2952">PENDENTES DE DESCARGA</div>
+    <div style="font-size:13px;color:#5B6472">${fmt(Date.now())} · ${R.nv} veículo(s) aguardando · cada veículo conta 1 vez (negócio e gerente de maior peso da carga)</div></div>
+    <div style="display:flex;gap:3px;align-items:flex-end;height:30px"><span style="width:4px;height:60%;background:#7CC242;border-radius:3px"></span><span style="width:4px;height:100%;background:#29ABE2;border-radius:3px"></span><span style="width:4px;height:75%;background:#1B2952;border-radius:3px"></span></div></div>`
+    + (R.ag.length ? tabelaRes("TOTAL POR NEGÓCIO", null, R.neg, R.tot) + tabelaRes("POR DIRETOR", "DIRETOR", R.dir) + tabelaRes("POR GERENTE", "GERENTE", R.ger) : `<div class="box empty">Nenhum veículo aguardando descarga agora 👍</div>`);
+  cap.querySelectorAll(".scroll").forEach(e => e.style.overflow = "visible");
+  const cv = await html2canvas(cap, {scale:2, backgroundColor:"#EEF1F4", logging:false});
+  imgBlob = await new Promise(ok => cv.toBlob(ok, "image/png")); cap.innerHTML = "";
+  return cv.toDataURL("image/png");
+}
+async function abrirImagem(lembrete){
+  try { $("#iT").textContent = lembrete ? "⏰ Hora de enviar o Resumo no WhatsApp" : "Imagem do Resumo"; $("#iImg").src = await gerarImagem(); $("#mImg").classList.add("open"); }
+  catch(e){ toast(msg(e), true); } }
+$("#rImg").onclick = () => abrirImagem(false);
+$("#iNo").onclick = () => $("#mImg").classList.remove("open");
+$("#iCop").onclick = async () => { try { await navigator.clipboard.write([new ClipboardItem({"image/png": imgBlob})]); toast("Imagem copiada — cole no WhatsApp (Ctrl+V)"); }
+  catch(e){ toast("O Excel não deixou copiar direto: clique com o botão direito na imagem → Copiar imagem", true); } };
+/* ---- lembrete a cada X horas (horários redondos: 0h, 3h, 6h…), só com o painel aberto ---- */
+const lembH = () => Math.min(12, Math.max(1, Number(S.get("dsc2.lembH")) || 3));
+function slotLemb(t){ const m = new Date(t); m.setHours(0,0,0,0); const p = lembH()*36e5; return m.getTime() + Math.floor((t - m.getTime())/p)*p; }
+function mostraLemb(){ const on = S.get("dsc2.lemb") === "1"; $("#rLemb").checked = on; $("#rLembH").value = lembH();
+  $("#rLembP").textContent = on ? `· próximo às ${new Date(slotLemb(Date.now()) + lembH()*36e5).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})} (com o painel aberto)` : ""; }
+$("#rLemb").onchange = () => { S.set("dsc2.lemb", $("#rLemb").checked ? "1" : ""); S.set("dsc2.lembUlt", String(Date.now())); mostraLemb(); };
+$("#rLembH").onchange = () => { S.set("dsc2.lembH", $("#rLembH").value); S.set("dsc2.lembH", String(lembH())); S.set("dsc2.lembUlt", String(Date.now())); mostraLemb(); };
+mostraLemb();
+setInterval(() => { if (S.get("dsc2.lemb") !== "1" || !D || $(".modal.open")) return;
+  const sl = slotLemb(Date.now()); if (Number(S.get("dsc2.lembUlt") || 0) < sl) { S.set("dsc2.lembUlt", String(Date.now())); mostraLemb(); abrirImagem(true); } }, 30000);
 
 /* ============================ IMPORTAR ============================ */
 const MAPA = Logica.MAPA;
