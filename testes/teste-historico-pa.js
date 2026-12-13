@@ -16,7 +16,7 @@ const C=[{"Chave":"100|A","Viagem":"100","Seq":"1","Cliente":"A","Peso_x0020_lí
          {"Chave":"100|B","Viagem":"100","Seq":"2","Cliente":"B","Peso líquido":"8,16","Chegada":"13/12/2026 14:40","Saída":"14/12/2026 15:10"},
          {"Chave":"200|X","Viagem":"200","Seq":"1","Cliente":"X"}];
 r=ctx.main(wb,JSON.stringify(V),JSON.stringify(C)); console.log(r.mensagem); assert.strictEqual(r.novos,2); assert.strictEqual(r.semViagem,1);
-const g=sheets["Histórico"].g, cab=g[0]; const col=n=>cab.indexOf(n);
+const g=sheets["Historico"].g, cab=g[0]; const col=n=>cab.indexOf(n);
 assert.strictEqual(g.length,3); assert.strictEqual(g[1][col("Peso líquido")],1277660.11); assert.strictEqual(g[1][col("Horas no cliente")],4.5); assert.strictEqual(g[2][col("Diárias")],1);
 assert.strictEqual(g[1][col("Tipo veículo")],"TOCO"); assert.strictEqual(g[1][col("Chegada")],Date.UTC(2026,11,13,10)/864e5+25569);
 r=ctx.main(wb,JSON.stringify({value:V}),JSON.stringify(C)); assert.strictEqual(r.novos,0); assert.strictEqual(r.atualizados,0); console.log("2ª vez:", r.mensagem);

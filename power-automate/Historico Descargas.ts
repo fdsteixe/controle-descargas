@@ -15,7 +15,7 @@ interface Resultado {
   mensagem: string;
 }
 
-const ABA = "Histórico";
+const ABA = "Historico";
 const TABELA = "HistDescargas";
 const COLS = ["Chave", "Viagem", "Placa", "Tipo veículo", "Transportadora", "Operador", "Negócios", "Gerentes", "Status",
   "NF primeira", "NF última", "Início real", "Finalizada em", "Seq cliente", "Cliente", "Negócio (cliente)", "Gerente (cliente)",
