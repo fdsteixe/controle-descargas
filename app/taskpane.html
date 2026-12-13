@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle de Descargas</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EEF1F4;--sf:#FFF;--ink:#1A1F27;--soft:#5B6472;--line:#DEE3E9;--navy:#1B2952;--navy2:#2E3F73;--lime:#7CC242;--cyan:#29ABE2;
+  --amber:#E8A33D;--amberbg:#FDF3E1;--amberink:#8A5A06;--green:#2F9E44;--greenbg:#E7F6EA;--red:#D6473F;--redbg:#FBEAE8;--redink:#B4362F;--head:#404040}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px 'IBM Plex Sans',system-ui,sans-serif}
+.app{display:flex;flex-wrap:wrap;min-height:100vh}
+nav.side{flex:1 1 220px;max-width:236px;background:var(--navy);color:#fff;padding:22px 14px;display:flex;flex-direction:column;gap:3px}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px 20px}
+.stripes{display:flex;gap:2px;align-items:flex-end;height:28px}.stripes span{width:3px;border-radius:3px}
+.stripes span:nth-child(1){height:60%;background:var(--lime)}.stripes span:nth-child(2){height:100%;background:var(--cyan)}.stripes span:nth-child(3){height:75%;background:#fff}
+.mark{font:700 19px Oswald,'Arial Narrow',sans-serif;letter-spacing:.03em;text-transform:uppercase;line-height:1}.brsub{font-size:10.5px;letter-spacing:.05em;color:var(--cyan);text-transform:uppercase;margin-top:3px}
+nav.side button{background:none;border:0;color:#C9D1E6;text-align:left;padding:11px 12px;border-radius:8px;font:14px 'IBM Plex Sans',system-ui,sans-serif;cursor:pointer}
+nav.side button.on{background:var(--navy2);color:#fff;font-weight:600;box-shadow:inset 3px 0 0 var(--lime)}
+.sep{height:1px;background:rgba(255,255,255,.12);margin:10px 8px}
+.who{margin-top:auto;padding:14px 8px 0;font-size:12px;color:#C9D1E6}.who b{color:#fff}
+.who button{margin-top:8px;background:none;border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer}
+main{flex:999 1 560px;min-width:0;padding:24px 26px 50px;display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font:600 27px Oswald,'Arial Narrow',sans-serif;color:var(--navy)}.lead{margin:3px 0 0;font-size:13px;color:var(--soft)}
+.hd{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.alrt{display:inline-block;margin-top:3px;font-size:11px;font-weight:600;color:var(--redink);background:var(--redbg);border-radius:6px;padding:2px 6px;white-space:nowrap}
+.card{background:var(--sf);border:1px solid var(--line);border-radius:12px;padding:13px 15px;border-top:4px solid var(--navy)}
+.card .l{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--soft)}.card .v{font:600 30px Oswald,'Arial Narrow',sans-serif;line-height:1.2;color:var(--navy)}
+.box{background:var(--sf);border:1px solid var(--line);border-radius:12px}.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:var(--navy);color:#fff;text-align:left;padding:10px 9px;font-weight:600;white-space:nowrap;font-size:12.5px}
+td{padding:9px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.trip{cursor:pointer}tr.trip:hover td{background:#F6F8FB}
+tr.trip.open td{background:#EEF3FB;border-bottom-color:#C9D6EA}
+tr.sub td{background:#FAFBFD;font-size:12.5px}tr.sub td:first-child{border-left:4px solid var(--cyan)}
+.chev{display:inline-block;width:18px;color:var(--soft);transition:.15s}.open .chev{transform:rotate(90deg)}
+.sm{font-size:12px;color:var(--soft)}
+.plate{font:500 13px Oswald,'Arial Narrow',sans-serif;letter-spacing:.07em;background:var(--navy);color:#fff;border-radius:5px;padding:2px 7px;display:inline-block;white-space:nowrap}
+.tag{font-size:11.5px;font-weight:600;border-radius:999px;padding:3px 9px;display:inline-block;white-space:nowrap}
+.tg{background:var(--greenbg);color:var(--green)}.ty{background:var(--amberbg);color:var(--amberink)}.tr{background:var(--redbg);color:var(--redink)}.tc{background:#EEF0F3;color:var(--soft)}.tb{background:#E3F0FA;color:#1F6FA8}.tp{background:#F1E8FA;color:#6B3FA0}
+.time{font:600 16px Oswald,'Arial Narrow',sans-serif;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px;vertical-align:middle}
+.btn{border:0;border-radius:9px;padding:9px 13px;font:600 13px 'IBM Plex Sans',system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.pri{background:var(--navy);color:#fff}.ok{background:var(--green);color:#fff}.gh{background:#fff;color:var(--navy);border:1px solid var(--line)}.dang{background:#fff;color:var(--redink);border:1px solid var(--line)}
+.ico{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 8px;cursor:pointer;color:var(--navy)}
+.btn:disabled{opacity:.5;cursor:wait}
+.chip{border:1px solid var(--line);background:#fff;color:var(--soft);border-radius:999px;padding:7px 12px;font:600 12.5px 'IBM Plex Sans',system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+input,select{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:14px 'IBM Plex Sans',system-ui,sans-serif;background:#fff;color:var(--ink)}
+.fld label{display:block;font-size:12px;font-weight:600;margin-bottom:4px}.fld input,.fld select{width:100%}
+.picks{display:flex;flex-wrap:wrap;gap:6px;max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px}
+.pick{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 11px;font:500 12.5px 'IBM Plex Sans',system-ui,sans-serif;cursor:pointer}
+.pick.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.empty{padding:28px;text-align:center;color:var(--soft)}
+.rt caption{background:var(--head);color:#fff;text-align:left;padding:11px 14px;font-weight:700;letter-spacing:.02em}
+.rt th{background:var(--head);text-align:center;border-left:1px solid #5a5a5a}.rt td{text-align:center;font-weight:700;border-left:1px solid var(--line)}.rt td.l{text-align:left;font-weight:500}
+.rt tr:nth-child(even) td{background:#F5F5F5}.rt tr.tot td{background:var(--head);color:#fff}.hot{color:#C00000}
+.drop{border:2px dashed #9AA3AF;border-radius:12px;padding:26px 18px;text-align:center;display:flex;flex-direction:column;gap:6px;align-items:center;cursor:pointer;background:#F6F8FB}
+.warn{background:var(--amberbg);border:1px solid #F1D29B;border-radius:12px;padding:13px 15px;color:#5C3D05;font-size:13.5px;display:flex;flex-direction:column;gap:5px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.tab{border:0;background:none;color:var(--soft);border-radius:8px;padding:9px 12px;font:600 13px 'IBM Plex Sans',system-ui,sans-serif;cursor:pointer}.tab.on{background:var(--navy);color:#fff}
+.view{display:none}.view.on{display:flex;flex-direction:column;gap:16px}
+.modal{position:fixed;inset:0;background:rgba(16,25,47,.5);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal.open{display:flex}
+.dlg{background:#fff;border-radius:16px;width:100%;max-width:520px;max-height:92vh;overflow:auto;padding:22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.dlg h3{margin:0;font:600 20px Oswald,'Arial Narrow',sans-serif;color:var(--navy)}
+.toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,150px);background:#10192F;color:#fff;padding:11px 18px;border-radius:10px;font-size:13.5px;transition:.25s;z-index:60;max-width:92%;text-align:center}
+.toast.show{transform:translate(-50%,0)}.toast.err{background:var(--red)}
+.demo{background:var(--amberbg);color:var(--amberink);border-radius:8px;padding:7px 12px;font-size:12px;display:none}
+.lock{max-width:360px;margin:60px auto;padding:24px;display:flex;flex-direction:column;gap:12px}
+.hide{display:none!important}
+/* cards do painel (painel estreito do Excel) */
+.vlist{display:flex;flex-direction:column;gap:8px}
+.vc{background:var(--sf);border:1px solid var(--line);border-left:5px solid var(--navy);border-radius:10px;padding:10px 11px;display:flex;flex-direction:column;gap:5px;cursor:pointer}
+.vc.lv-g{border-left-color:var(--green)}.vc.lv-y{border-left-color:var(--amber)}.vc.lv-r{border-left-color:var(--red)}.vc.open{background:#F6F8FB}
+.vc-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.vc-top .time{margin-left:auto}
+.vc-act{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.vc-sub{border-top:1px dashed var(--line);padding-top:7px;display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+.vc-sub .row{justify-content:space-between}
+.vc .btn{padding:7px 11px}
+@media(max-width:760px){.hd .row,.hd input{width:100%!important}.hd .row .btn{flex:1}
+  h1{font-size:22px}.card{padding:9px 10px}.card .v{font-size:24px}.card .l{font-size:10px}
+  .rt{font-size:11px}.rt th,.rt td{padding:6px 4px}.rt caption{padding:8px 10px}
+  .dlg{padding:16px}.lock{margin:20px auto}
+  .app{align-content:flex-start}nav.side{flex-wrap:wrap;align-content:flex-start;overflow:visible;padding:6px 8px;gap:2px}nav.side button{padding:7px 8px;font-size:13px}.who{margin:0 0 0 auto;padding:0;display:flex;gap:8px;align-items:center}.who br{display:none}.who button{margin:0;padding:4px 8px}
+  .rt td:first-child,.rt th:first-child{position:sticky;left:0;z-index:1}.rt td:first-child{background:#fff}.rt tr.tot td:first-child{background:var(--head)}}
+.cards.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1100px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){nav.side{max-width:none;flex-direction:row;overflow-x:auto;padding:10px;gap:4px;align-items:center}
+  .brand,.sep{display:none}.who{margin:0 0 0 auto;padding:0 6px;white-space:nowrap}.who span{display:none}nav.side button{white-space:nowrap}
+  main{padding:16px 12px 40px}.cards,.cards.c4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="side hide" id="nav" aria-label="Menu principal">
+    <div class="brand"><div class="stripes"><span></span><span></span><span></span></div><div><div class="mark">Descargas</div><div class="brsub">Controle de descarga</div></div></div>
+    <button data-v="painel" class="on">Painel</button>
+    <button data-v="resumo">Resumo</button>
+    <div class="sep"></div>
+    <button data-v="importar" class="adm">Importar base</button>
+    <button data-v="cadastros">Cadastros</button>
+    <button data-v="historico">Histórico</button>
+    <div class="who"><span>Logado como<br></span><b id="meNome"></b> <span id="mePerfil"></span><br><button id="sair">Sair</button></div>
+  </nav>
+  <main>
+    <div class="demo" id="demo">Modo demonstração: dados fictícios, nada é gravado.</div>
+
+    <section class="view on" id="v-lock"><div class="box lock">
+      <h1>Controle de Descargas</h1>
+      <p class="sm hide" id="lPrim" style="margin:0;color:var(--amberink);font-weight:600">Primeiro acesso: crie o usuário administrador.</p>
+      <div class="fld"><label for="lNome">Seu nome</label><select id="lNome"><option>Carregando…</option></select><input id="lNovo" class="hide" maxlength="60" style="width:100%"></div>
+      <div class="fld"><label for="lPin">PIN</label><input id="lPin" type="password" inputmode="numeric"></div>
+      <button class="btn pri" id="lOk">Entrar</button>
+      <p class="sm hide" id="demoHint">Demonstração: Felipe = administrador; outro nome = operador; qualquer PIN.</p>
+    </div></section>
+
+    <!-- PAINEL -->
+    <section class="view" id="v-painel">
+      <div class="hd"><div><h1>Viagens em andamento</h1><p class="lead" id="pLead"></p></div>
+        <div class="row"><label for="pQ" class="hide">Buscar</label><input id="pQ" placeholder="Viagem, placa, cliente, gerente…" style="width:260px">
+          <button class="btn gh" id="pExp">Expandir tudo</button><button class="btn gh" id="pWa">Copiar para WhatsApp</button></div></div>
+      <div class="cards" id="pCards"></div>
+      <button class="warn hide" id="pPend" style="cursor:pointer;text-align:left;font:inherit"></button>
+      <div class="row" id="pFil"></div>
+      <div class="vlist hide" id="pList"></div>
+      <div class="box scroll" id="pTab"><table style="min-width:1240px"><thead><tr>
+        <th style="width:26px"></th><th>Viagem</th><th>Placa</th><th>Transportadora</th><th>Cliente</th><th>Negócio</th><th>Gerente</th><th>NF (1ª / última)</th>
+        <th>Peso (kg)</th><th>Chegada</th><th>Saída</th><th>Status</th><th>Dias e horas</th><th></th></tr></thead><tbody id="pBody"></tbody></table></div>
+      <p class="sm" id="pLeg"></p>
+    </section>
+
+    <!-- RESUMO -->
+    <section class="view" id="v-resumo">
+      <div class="hd"><div><h1>Pendentes de descarga</h1><p class="lead" id="rLead"></p></div><button class="btn gh" id="rWa">Copiar para WhatsApp</button></div>
+      <div id="rTabs"></div>
+    </section>
+
+    <!-- IMPORTAR -->
+    <section class="view" id="v-importar">
+      <div><h1>Importar base Ravex</h1><p class="lead">Envie a base por item (.xlsx ou .csv). O app agrupa por viagem e cliente, sugere negócio e gerente pelos cadastros e acrescenta só o que é novo — horários e edições já feitas são mantidos. Viagens sem placa ou com placa/transportadora sem cadastro entram com alerta no painel para o operador completar.</p></div>
+      <div class="row" style="align-items:flex-start;gap:16px">
+        <div class="box" style="flex:1 1 340px;padding:18px;display:flex;flex-direction:column;gap:12px">
+          <label class="drop" for="impArq"><b style="color:var(--navy)">Clique para escolher o arquivo</b><span class="sm">Base Ravex por item, cabeçalho na 1ª linha</span></label>
+          <input type="file" id="impArq" accept=".xlsx,.xls,.csv" class="hide"><div id="impCols"></div>
+        </div>
+        <div style="flex:2 1 480px;min-width:0;display:flex;flex-direction:column;gap:12px" id="impRes"></div>
+      </div>
+    </section>
+
+    <!-- CADASTROS -->
+    <section class="view" id="v-cadastros">
+      <div><h1>Cadastros</h1><p class="lead">Listas usadas nos campos editáveis do painel e regras de preenchimento automático da importação.</p></div>
+      <div class="tabs" id="kTabs"></div>
+      <div class="row" style="align-items:flex-start;gap:16px">
+        <div class="box" style="flex:2 1 520px;min-width:0;overflow:hidden">
+          <div class="row" style="padding:12px 14px;border-bottom:1px solid var(--line)">
+            <div style="flex:1 1 220px"><b style="color:var(--navy)" id="kTit"></b><div class="sm" id="kDesc"></div></div>
+            <input id="kQ" placeholder="Buscar…" style="width:190px">
+            <label class="btn gh" for="kArq" id="kImpBtn">Importar planilha</label><input type="file" id="kArq" accept=".xlsx,.xls,.csv" class="hide">
+          </div>
+          <div class="scroll"><table style="min-width:440px"><thead><tr id="kHead"></tr></thead><tbody id="kBody"></tbody></table></div>
+          <p class="sm" id="kTot" style="padding:8px 14px;margin:0"></p>
+        </div>
+        <div class="box" style="flex:1 1 280px;padding:18px;display:flex;flex-direction:column;gap:11px;border-top:4px solid var(--lime)" id="kForm"></div>
+      </div>
+    </section>
+
+    <!-- HISTÓRICO -->
+    <section class="view" id="v-historico">
+      <div><h1>Histórico</h1><p class="lead">Viagens que tiveram a saída do último cliente registrada. Saem do painel na hora e ficam aqui.</p></div>
+      <div class="row" style="align-items:flex-start;gap:16px">
+        <div class="box" style="flex:2 1 520px;min-width:0;padding:16px;display:flex;flex-direction:column;gap:10px">
+          <div class="row"><input id="hQ" placeholder="Viagem, placa, transportadora ou cliente" style="flex:1 1 260px"><button class="btn pri" id="hBus">Buscar</button></div>
+          <div class="scroll" id="hRes"></div>
+        </div>
+        <div class="box adm" style="flex:1 1 300px;padding:16px;display:flex;flex-direction:column;gap:10px">
+          <b style="color:var(--navy)">Exportar para Excel</b>
+          <div class="row"><div class="fld" style="flex:1"><label for="eDe">Finalizadas de</label><input type="date" id="eDe"></div><div class="fld" style="flex:1"><label for="eAte">até</label><input type="date" id="eAte"></div></div>
+          <label class="row"><input type="checkbox" id="eAnd"> Incluir viagens em andamento</label>
+          <button class="btn ok" id="eBaixar">Gerar exportação</button><span class="sm">Cria uma aba nova nesta planilha, uma linha por cliente.</span>
+          <div class="sep" style="background:var(--line)"></div>
+          <b style="color:var(--navy)">Parâmetros</b>
+          <div class="row"><span>Alerta de espera no cliente</span><input id="eAl" type="number" min="1" max="72" style="width:76px"><span>h</span><button class="btn gh" id="eSalva">Salvar</button></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- modal chegada/saída -->
+<div class="modal" id="mReg"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="rT" style="max-width:440px">
+  <div><h3 id="rT"></h3><p class="sm" id="rP" style="margin:4px 0 0"></p></div>
+  <div class="fld" id="rChgW"><label for="rChg">Chegada no cliente</label><input type="datetime-local" id="rChg"></div>
+  <div class="fld" id="rSaiW"><label for="rSai">Saída do cliente</label><input type="datetime-local" id="rSai"></div>
+  <div class="fld"><label for="rObs">Observação (opcional)</label><input id="rObs" maxlength="200"></div>
+  <p class="sm hide" id="rAb" style="margin:0;color:var(--redink);font-weight:600"></p>
+  <p class="sm hide" id="rUlt" style="margin:0;color:var(--amberink);font-weight:600">É o último cliente: ao salvar a saída, a viagem vai para o histórico.</p>
+  <div class="row"><button class="btn gh" id="rNo" style="flex:1">Voltar</button><button class="btn pri" id="rOk" style="flex:1">Salvar</button></div>
+</div></div>
+<!-- modal editar viagem -->
+<div class="modal" id="mEd"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="eT">
+  <div><h3 id="eT">Editar viagem</h3><p class="sm" id="eP" style="margin:4px 0 0"></p></div>
+  <div class="row"><div class="fld" style="flex:1 1 140px"><label for="ePl">Placa</label><input id="ePl" list="dlPl" style="text-transform:uppercase"></div>
+    <div class="fld" style="flex:2 1 220px"><label for="eTr">Transportadora</label><input id="eTr" list="dlTr"></div></div>
+  <div class="warn hide" id="eAv" style="gap:8px"></div>
+  <div class="fld"><label for="eSt">Status</label><select id="eSt"></select></div>
+  <div class="fld"><label>Negócio <span class="sm">(pode marcar mais de um)</span></label><div class="picks" id="eNeg"></div></div>
+  <div class="fld"><label>Gerente <span class="sm">(pode marcar mais de um)</span></label><input id="eGq" placeholder="Filtrar gerentes…" style="width:100%;margin-bottom:6px"><div class="picks" id="eGer"></div></div>
+  <div class="row"><button class="btn gh" id="eNo" style="flex:1">Voltar</button><button class="btn pri" id="eOk" style="flex:1">Salvar viagem</button></div>
+  <datalist id="dlPl"></datalist><datalist id="dlTr"></datalist>
+</div></div>
+<!-- modal confirmação (window.confirm não funciona dentro do Excel) -->
+<div class="modal" id="mConf"><div class="dlg" role="dialog" aria-modal="true" style="max-width:400px">
+  <p id="cfT" style="margin:0;font-size:14.5px"></p>
+  <div class="row"><button class="btn gh" id="cfNo" style="flex:1">Cancelar</button><button class="btn pri" id="cfOk" style="flex:1">Confirmar</button></div>
+</div></div>
+<div class="toast" id="toast"></div><textarea id="clip" class="hide"></textarea>
+
+<script src="logica.js"></script>
+<script src="excel-backend.js"></script>
+<script>
+/* ============================ backend ============================ */
+/* Dentro do Excel: grava nas tabelas da planilha (ExcelBackend). Fora do Excel: demonstração. */
+let IS_LOCAL = false;
+const VERSAO = "1.0.0";
+function api(fn, ...a){ return (IS_LOCAL ? ExcelBackend : Demo)[fn](...a); }
+
+/* ============================ util ============================ */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const S = {get(k){try{return localStorage.getItem(k)||""}catch(e){return ""}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s ?? "").replace(/ /g," ").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().trim();
+const fmt = t => t ? new Date(t).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) : "–";
+const dur = h => { if (h == null || isNaN(h)) return "–"; h = Math.max(0, h); const m = Math.floor(h*60), d = Math.floor(m/1440), hh = Math.floor(m%1440/60), mm = m%60;
+  return (d ? d + "d " : "") + hh + "h" + String(mm).padStart(2,"0"); };
+const toInput = t => { const d = new Date(t - new Date(t).getTimezoneOffset()*6e4); return d.toISOString().slice(0,16); };
+const fromInput = v => v ? new Date(v).getTime() : "";
+const kg = n => (Number(n)||0).toLocaleString("pt-BR",{maximumFractionDigits:0});
+const msg = e => (e && e.message) || String(e);
+function toast(m, err){ const t = $("#toast"); t.textContent = m; t.className = "toast show" + (err ? " err" : ""); clearTimeout(t._h); t._h = setTimeout(() => t.className = "toast", 3500); }
+async function copiar(txt){ try { await navigator.clipboard.writeText(txt); return toast("Texto copiado — cole no WhatsApp"); } catch(e){}
+  const c = $("#clip"); c.classList.remove("hide"); c.value = txt; c.select(); try { document.execCommand("copy"); toast("Texto copiado — cole no WhatsApp"); } catch(e){ toast("Não foi possível copiar", true); } c.classList.add("hide"); }
+function confirmar(t){ return new Promise(ok => { $("#cfT").textContent = t; $("#mConf").classList.add("open");
+  const fim = r => { $("#mConf").classList.remove("open"); $("#cfOk").onclick = $("#cfNo").onclick = null; ok(r); };
+  $("#cfOk").onclick = () => fim(true); $("#cfNo").onclick = () => fim(false); }); }
+let XLSXok = null;
+function carregaJs(src){ return new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }); }
+function xlsx(){ return XLSXok || (XLSXok = window.XLSX ? Promise.resolve() :
+  carregaJs("lib/xlsx.full.min.js").catch(() => carregaJs("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"))
+  .catch(() => { XLSXok = null; throw new Error("Não consegui carregar o leitor de Excel. Verifique a internet e tente de novo."); })); }
+async function lerPlanilha(file){ await xlsx(); const wb = XLSX.read(await file.arrayBuffer(), {cellDates:true});
+  return wb.SheetNames.map(n => ({nome:n, linhas: XLSX.utils.sheet_to_json(wb.Sheets[n], {raw:true, defval:""})})); }
+const achaCol = Logica.achaCol;
+
+/* ============================ estado ============================ */
+let D = null, cred = null, view = "painel", fil = "", abertas = new Set(), cadTipo = "veic";
+try { cred = JSON.parse(S.get("dsc2.cred") || "null"); if (cred && !cred.h) cred = null; } catch(e){}
+const COR = {r:["#D6473F","#B4362F"], y:["#E8A33D","#8A5A06"], g:["#2F9E44","#1B2952"]};
+const nivel = h => h >= 24 ? "r" : h >= D.alertaH ? "y" : "g";
+const STC = {"EM ROTA":"tb","AGUARDANDO DESCARGA":"ty","DESCARREGANDO":"tb","RETIDO":"tr","DEVOLUCAO":"tp","FINALIZADA":"tg"};
+const stTag = s => `<span class="tag ${STC[norm(s)] || "tc"}">${esc(s || "–")}</span>`;
+
+/* ============================ login ============================ */
+async function load(silent){
+  try { if (!cred) return lock();
+    D = await api("getData", cred);
+    $("#meNome").textContent = D.eu; $("#mePerfil").textContent = D.admin ? "· administrador" : "· operador";
+    $("#nav").classList.remove("hide"); $$(".adm").forEach(e => e.classList.toggle("hide", !D.admin));
+    if ($("#v-lock").classList.contains("on")) show(S.get("dsc2.view") || "painel");
+    render();
+  } catch(e){ if (/PIN/.test(msg(e))) { const t = !!cred; cred = null; S.set("dsc2.cred",""); lock(); if (t) toast("Nome ou PIN inválido", true); }
+    else if (!silent) toast("Erro ao carregar: " + msg(e), true); }
+}
+let primeiro = false;
+async function lock(){ D = null; show("lock"); $("#nav").classList.add("hide");
+  try { const eq = await api("getEquipe"), u = S.get("dsc2.ultimo");
+    primeiro = IS_LOCAL && !eq.length; $("#lPrim").classList.toggle("hide", !primeiro); $("#lNome").classList.toggle("hide", primeiro); $("#lNovo").classList.toggle("hide", !primeiro);
+    $("#lOk").textContent = primeiro ? "Criar administrador e entrar" : "Entrar";
+    $("#lNome").innerHTML = `<option value="">Selecione…</option>` + eq.map(n => `<option ${n===u?"selected":""}>${esc(n)}</option>`).join(""); } catch(e){ toast("Erro: " + msg(e), true); } }
+$("#lOk").onclick = async () => { const n = primeiro ? $("#lNovo").value.trim() : $("#lNome").value, p = $("#lPin").value.trim();
+  if (!n || !p) return toast(primeiro ? "Digite seu nome e um PIN" : "Escolha seu nome e digite o PIN", true);
+  try { cred = primeiro ? await ExcelBackend.setup(n, p) : {nome:n, h: IS_LOCAL ? await ExcelBackend.hash(n, p) : p}; } catch(e){ return toast(msg(e), true); }
+  primeiro = false; S.set("dsc2.cred", JSON.stringify(cred)); S.set("dsc2.ultimo", n); $("#lPin").value = ""; load(); };
+$("#lPin").onkeydown = e => { if (e.key === "Enter") $("#lOk").click(); };
+$("#sair").onclick = () => { cred = null; S.set("dsc2.cred",""); lock(); };
+function show(v){ if (v !== "lock" && D && !D.admin && v === "importar") v = "painel";
+  view = v; $$(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + v)); $$("#nav button[data-v]").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+  if (v !== "lock") S.set("dsc2.view", v);
+  if (v === "cadastros") renderCad(); if (v === "historico") { buscaHist(); if (D) $("#eAl").value = D.alertaH; }
+  window.scrollTo(0,0); }
+$$("#nav button[data-v]").forEach(b => b.onclick = () => { show(b.dataset.v); if (D) render(); });
+function render(){ if (!D) return; renderPainel(); renderResumo(); }
+
+/* ============================ cálculos da viagem ============================ */
+function info(v){
+  const t = Date.now(), cls = v.cls;
+  const ag = cls.filter(c => c.chg && !c.sai).sort((a,b) => a.chg - b.chg);
+  const chgs = cls.filter(c => c.chg).map(c => c.chg);
+  const primeira = chgs.length ? Math.min(...chgs) : null;
+  const feitos = cls.filter(c => c.sai).length;
+  const espera = ag.length ? (t - ag[0].chg)/36e5 : null;
+  return {ag, atual: ag[0] || null, primeira, rota: primeira ? (t - primeira)/36e5 : null, feitos, espera,
+    proximo: cls.find(c => !c.chg) || null, pend: pend(v)};
+}
+function pend(v){ const p = [];
+  if (!v.pl) p.push("Sem placa"); else if (!D.listas.veic.some(x => norm(x[0]) === norm(v.pl))) p.push("Placa sem cadastro");
+  if (!v.tr) p.push("Sem transportadora"); else if (!D.listas.transp.some(x => norm(x) === norm(v.tr))) p.push("Transportadora sem cadastro");
+  return p; }
+const negsTxt = v => v.negs.length ? v.negs.join(" / ") : "–", gersTxt = v => v.gers.length ? v.gers.join(" / ") : "–";
+
+/* ============================ PAINEL ============================ */
+function renderPainel(){
+  const t = Date.now(), hoje = new Date(); hoje.setHours(0,0,0,0);
+  const vs = D.viagens.map(v => ({...v, I: info(v)}));
+  const agCli = vs.filter(v => v.I.ag.length).length, esperas = vs.filter(v => v.I.ag.length).map(v => v.I.espera), npend = vs.filter(v => v.I.pend.length).length;
+  $("#pPend").classList.toggle("hide", !npend);
+  $("#pPend").innerHTML = `<b>⚠ ${npend} viage${npend>1?"ns":"m"} com pendência de placa ou transportadora</b><span>${["Sem placa","Placa sem cadastro","Sem transportadora","Transportadora sem cadastro"].map(k => [k, vs.filter(v => v.I.pend.includes(k)).length]).filter(x => x[1]).map(x => x[0] + ": " + x[1]).join(" · ")} — toque aqui para ver só essas e completar no ✎.</span>`;
+  $("#pLead").textContent = `Atualizado às ${new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})} · atualiza a cada minuto` + (D.ultImp ? ` · base Ravex importada ${fmt(D.ultImp)}` : "");
+  const k = [["Viagens em andamento", vs.length, "#1B2952", "#1B2952"], ["Aguardando descarga", agCli, "#E8A33D", "#8A5A06"],
+    [`Acima de ${D.alertaH}h no cliente`, esperas.filter(h => h >= D.alertaH).length, "#E8A33D", "#8A5A06"], ["Com diária (24h+)", esperas.filter(h => h >= 24).length, "#D6473F", "#B4362F"],
+    ["Pendência de cadastro", npend, "#D6473F", "#B4362F"]];
+  $("#pCards").innerHTML = k.map(c => `<div class="card" style="border-top-color:${c[2]}"><div class="l">${c[0]}</div><div class="v" style="color:${c[3]}">${c[1]}</div></div>`).join("");
+  const sts = [...new Set(vs.map(v => v.st).filter(Boolean))].sort();
+  const F = [["", `Todas (${vs.length})`], ["__ag", `Com cliente aguardando (${vs.filter(v => v.I.ag.length).length})`], ["__sc", `Sem chegada (${vs.filter(v => !v.I.primeira).length})`], ["__pd", `⚠ Pendência de cadastro (${npend})`]]
+    .concat(sts.map(s => [s, `${s} (${vs.filter(v => v.st === s).length})`]));
+  if (fil && !F.some(f => f[0] === fil)) fil = "";
+  $("#pFil").innerHTML = F.map(([v,l]) => `<button class="chip ${fil===v?"on":""}" data-fil="${esc(v)}">${esc(l)}</button>`).join("");
+  const q = norm($("#pQ").value);
+  let l = vs.filter(v => !fil || (fil === "__ag" ? v.I.ag.length : fil === "__sc" ? !v.I.primeira : fil === "__pd" ? v.I.pend.length : v.st === fil))
+    .filter(v => !q || norm([v.v, v.pl, v.tr, v.op, v.st, negsTxt(v), gersTxt(v), v.cls.map(c => c.cli).join(" ")].join(" ")).includes(q));
+  l.sort((a,b) => (b.I.espera ?? -1) - (a.I.espera ?? -1) || (b.I.rota ?? -1) - (a.I.rota ?? -1) || (a.ini || 9e15) - (b.ini || 9e15));
+  const estreito = window.innerWidth < 760, vazio = `Nenhuma viagem ${fil||q ? "com esse filtro" : "em andamento"}.`;
+  $("#pTab").classList.toggle("hide", estreito); $("#pList").classList.toggle("hide", !estreito); $("#pExp").classList.toggle("hide", estreito);
+  if (estreito) { $("#pList").innerHTML = l.length ? l.map(v => cardViagem(v, t)).join("") : `<div class="box empty">${vazio}</div>`; $("#pBody").innerHTML = ""; }
+  else { $("#pBody").innerHTML = l.length ? l.map(v => linhaViagem(v, t)).join("") : `<tr><td colspan="14" class="empty">${vazio}</td></tr>`; $("#pList").innerHTML = ""; }
+  $("#pLeg").textContent = `Clique na viagem para ver todos os clientes. Recolhida, mostra o cliente onde o veículo está aguardando; o tempo é desde a 1ª chegada. Expandida, mostra o tempo em cada cliente. Cores: verde até ${D.alertaH}h · amarelo acima · vermelho 24h+.`;
+}
+function linhaViagem(v, t){
+  const I = v.I, aberta = abertas.has(v.v) || v.cls.length === 1 && false, n = v.cls.length;
+  const at = I.atual, nv = I.espera != null ? nivel(I.espera) : null;
+  let cli;
+  if (at) cli = `<span class="dot" style="background:${COR[nv][0]}"></span><b>${esc(at.cli)}</b>${n > 1 ? ` <span class="sm">· +${n-1} cliente${n>2?"s":""}</span>` : ""}`;
+  else if (n === 1) cli = `<b>${esc(v.cls[0].cli)}</b>`;
+  else cli = `<span class="sm">${I.feitos ? `${I.feitos} de ${n} entregues · próximo: ` : `${n} clientes · 1º: `}</span>${esc((I.proximo || v.cls[0]).cli)}`;
+  const alvo = at || (n === 1 ? v.cls[0] : null);
+  let acao = "";
+  if (at) acao = `<button class="btn ok" data-reg="sai" data-k="${esc(at.k)}">Saída</button>`;
+  else if (n === 1) acao = `<button class="btn pri" data-reg="${v.cls[0].chg ? "sai" : "chg"}" data-k="${esc(v.cls[0].k)}">${v.cls[0].chg ? "Saída" : "Chegada"}</button>`;
+  else if (I.proximo) acao = `<button class="btn pri" data-reg="chg" data-k="${esc(I.proximo.k)}" title="${esc(I.proximo.cli)}">Chegada</button>`;
+  const rota = I.rota != null ? `<span class="time" style="color:${nv ? COR[nv][1] : "#1B2952"}">${dur(I.rota)}</span>` : `<span class="sm">não chegou</span>`;
+  let h = `<tr class="trip ${aberta ? "open" : ""}" data-v="${esc(v.v)}">
+    <td>${n > 1 ? `<span class="chev">▶</span>` : ""}</td><td><b>${esc(v.v)}</b><div class="sm">${esc(v.op||"")}</div></td>
+    <td>${v.pl ? `<span class="plate">${esc(v.pl)}</span><div class="sm">${esc(v.tp||"")}</div>` : ""}${I.pend.filter(p => /laca/.test(p)).map(p => `<span class="alrt">⚠ ${p}</span>`).join("")}</td>
+    <td>${esc(v.tr||"")}${I.pend.filter(p => /ransp/.test(p)).map(p => `<div><span class="alrt">⚠ ${p}</span></div>`).join("")}</td><td>${cli}</td>
+    <td>${esc(negsTxt(v))}</td><td>${esc(gersTxt(v))}</td><td class="sm">${esc(v.nf1)}${v.nf2 && v.nf2 !== v.nf1 ? " / " + esc(v.nf2) : ""}<div>${v.nfs} NF${v.nfs>1?"s":""}</div></td>
+    <td>${kg(v.kg)}</td><td class="sm">${alvo && alvo.chg ? fmt(alvo.chg) : "–"}</td><td class="sm">${alvo && alvo.sai ? fmt(alvo.sai) : "–"}</td>
+    <td>${stTag(v.st)}</td><td>${rota}</td>
+    <td style="white-space:nowrap;text-align:right">${acao} <button class="ico" data-ed="${esc(v.v)}" title="Editar viagem" aria-label="Editar viagem ${esc(v.v)}">✎</button></td></tr>`;
+  if (aberta) h += v.cls.map(c => { const tc = c.chg ? ((c.sai || t) - c.chg)/36e5 : null, s = !c.chg ? "A chegar" : c.sai ? "Entregue" : "Aguardando";
+    const tg = s === "Entregue" ? "tg" : s === "Aguardando" ? `t${nivel(tc)}` : "tc";
+    const b = !c.chg ? `<button class="btn pri" data-reg="chg" data-k="${esc(c.k)}">Chegada</button>` : !c.sai ? `<button class="btn ok" data-reg="sai" data-k="${esc(c.k)}">Saída</button>` : `<button class="btn gh" data-reg="ed" data-k="${esc(c.k)}">Corrigir</button>`;
+    return `<tr class="sub"><td></td><td class="sm">${c.sq}º cliente</td><td></td><td></td><td><b>${esc(c.cli)}</b>${c.obs ? `<div class="sm">📝 ${esc(c.obs)}</div>` : ""}</td>
+      <td class="sm">${esc(c.neg)}</td><td class="sm">${esc(c.ger)}</td><td class="sm">${c.nfs} NF${c.nfs>1?"s":""}</td><td>${kg(c.kg)}</td>
+      <td class="sm">${fmt(c.chg)}${c.chgPor ? `<div>${esc(c.chgPor)}</div>` : ""}</td><td class="sm">${fmt(c.sai)}${c.saiPor ? `<div>${esc(c.saiPor)}</div>` : ""}</td>
+      <td><span class="tag ${tg}">${s}</span></td><td>${tc != null ? `<span class="time" style="font-size:14px">${dur(tc)}</span>` : "–"}</td><td style="text-align:right">${b}</td></tr>`; }).join("");
+  return h;
+}
+/* versão em cards para o painel estreito do Excel */
+function cardViagem(v, t){
+  const I = v.I, n = v.cls.length, aberta = abertas.has(v.v), at = I.atual, nv = I.espera != null ? nivel(I.espera) : null;
+  let cli;
+  if (at) cli = `<span class="dot" style="background:${COR[nv][0]}"></span><b>${esc(at.cli)}</b>${n > 1 ? ` <span class="sm">· +${n-1}</span>` : ""}`;
+  else if (n === 1) cli = `<b>${esc(v.cls[0].cli)}</b>`;
+  else cli = `<span class="sm">${I.feitos ? `${I.feitos} de ${n} entregues · próximo: ` : `${n} clientes · 1º: `}</span>${esc((I.proximo || v.cls[0]).cli)}`;
+  const alvo = at || (n === 1 ? v.cls[0] : null);
+  let acao = "";
+  if (at) acao = `<button class="btn ok" data-reg="sai" data-k="${esc(at.k)}">Saída</button>`;
+  else if (n === 1) acao = `<button class="btn pri" data-reg="${v.cls[0].chg ? "sai" : "chg"}" data-k="${esc(v.cls[0].k)}">${v.cls[0].chg ? "Saída" : "Chegada"}</button>`;
+  else if (I.proximo) acao = `<button class="btn pri" data-reg="chg" data-k="${esc(I.proximo.k)}">Chegada</button>`;
+  const rota = I.rota != null ? `<span class="time" style="color:${nv ? COR[nv][1] : "#1B2952"}">${dur(I.rota)}</span>` : `<span class="sm" style="margin-left:auto">não chegou</span>`;
+  let h = `<div class="vc ${nv ? "lv-" + nv : ""} ${aberta ? "open" : ""}" data-v="${esc(v.v)}">
+    <div class="vc-top"><b>${esc(v.v)}</b>${v.pl ? `<span class="plate">${esc(v.pl)}</span>` : ""}${stTag(v.st)}${rota}</div>
+    <div>${cli}</div>
+    <div class="sm">${esc(negsTxt(v))} · ${esc(gersTxt(v))}</div>
+    <div class="sm">${esc(v.tr || "sem transportadora")}${v.tp ? " · " + esc(v.tp) : ""}${v.op ? " · op. " + esc(v.op) : ""}</div>
+    <div class="sm">NF ${esc(v.nf1)}${v.nf2 && v.nf2 !== v.nf1 ? " / " + esc(v.nf2) : ""} (${v.nfs}) · ${kg(v.kg)} kg${alvo && alvo.chg ? " · chegada " + fmt(alvo.chg) : ""}</div>
+    ${I.pend.length ? `<div>${I.pend.map(p => `<span class="alrt">⚠ ${p}</span>`).join(" ")}</div>` : ""}
+    <div class="vc-act">${n > 1 ? `<span class="sm" style="margin-right:auto">${aberta ? "▼" : "▶"} ${n} clientes</span>` : ""}${acao}<button class="ico" data-ed="${esc(v.v)}" title="Editar viagem" aria-label="Editar viagem ${esc(v.v)}">✎</button></div>`;
+  if (aberta) h += v.cls.map(c => { const tc = c.chg ? ((c.sai || t) - c.chg)/36e5 : null, s = !c.chg ? "A chegar" : c.sai ? "Entregue" : "Aguardando";
+    const tg = s === "Entregue" ? "tg" : s === "Aguardando" ? `t${nivel(tc)}` : "tc";
+    const b = !c.chg ? `<button class="btn pri" data-reg="chg" data-k="${esc(c.k)}">Chegada</button>` : !c.sai ? `<button class="btn ok" data-reg="sai" data-k="${esc(c.k)}">Saída</button>` : `<button class="btn gh" data-reg="ed" data-k="${esc(c.k)}">Corrigir</button>`;
+    return `<div class="vc-sub"><div class="row"><b>${c.sq}º ${esc(c.cli)}</b><span class="tag ${tg}">${s}</span></div>
+      <div class="sm">${esc(c.neg)} · ${esc(c.ger)} · ${c.nfs} NF${c.nfs>1?"s":""} · ${kg(c.kg)} kg</div>
+      <div class="sm">Chegada ${fmt(c.chg)}${c.chgPor ? " (" + esc(c.chgPor) + ")" : ""} · Saída ${fmt(c.sai)}${c.saiPor ? " (" + esc(c.saiPor) + ")" : ""}</div>
+      ${c.obs ? `<div class="sm">📝 ${esc(c.obs)}</div>` : ""}
+      <div class="row">${tc != null ? `<span class="time" style="font-size:14px">${dur(tc)}</span>` : "<span></span>"}${b}</div></div>`; }).join("");
+  return h + `</div>`;
+}
+$("#pList").onclick = e => {
+  if (e.target.closest("button")) return;
+  const el = e.target.closest(".vc"); if (!el) return;
+  const v = el.dataset.v, via = D.viagens.find(x => x.v === v); if (!via || via.cls.length < 2) return;
+  abertas.has(v) ? abertas.delete(v) : abertas.add(v); renderPainel();
+};
+$("#pBody").onclick = e => {
+  if (e.target.closest("button")) return;
+  const tr = e.target.closest("tr.trip"); if (!tr) return;
+  const v = tr.dataset.v, via = D.viagens.find(x => x.v === v); if (!via || via.cls.length < 2) return;
+  abertas.has(v) ? abertas.delete(v) : abertas.add(v); renderPainel();
+};
+$("#pPend").onclick = () => { fil = "__pd"; renderPainel(); };
+$("#pFil").onclick = e => { const b = e.target.closest("[data-fil]"); if (b) { fil = b.dataset.fil; renderPainel(); } };
+$("#pQ").oninput = renderPainel;
+$("#pExp").onclick = () => { const todas = D.viagens.filter(v => v.cls.length > 1).map(v => v.v);
+  if (todas.every(v => abertas.has(v))) { abertas.clear(); $("#pExp").textContent = "Expandir tudo"; } else { todas.forEach(v => abertas.add(v)); $("#pExp").textContent = "Recolher tudo"; } renderPainel(); };
+$("#pWa").onclick = () => { const t = Date.now(), ag = [];
+  D.viagens.forEach(v => v.cls.filter(c => c.chg && !c.sai).sort((a,b) => a.chg - b.chg).slice(0,1).forEach(c => ag.push({v, c, h:(t - c.chg)/36e5}))); ag.sort((a,b) => b.h - a.h);
+  let s = `🚚 *AGUARDANDO DESCARGA — ${fmt(t)}*\nTotal: *${ag.length}* veículo(s)\n\n`;
+  ag.forEach(x => s += `${x.h>=24?"🔴":x.h>=D.alertaH?"🟡":"🟢"} ${x.c.cli} — ${x.v.pl} (viagem ${x.v.v}) — ${gersTxt(x.v)} — *${dur(x.h)}* desde ${fmt(x.c.chg)}\n`);
+  copiar(s + `\n🟢 até ${D.alertaH}h · 🟡 acima de ${D.alertaH}h · 🔴 24h ou mais`); };
+
+/* ============================ chegada / saída ============================ */
+let reg = null;
+function achaCli(k){ for (const v of D.viagens) { const c = v.cls.find(x => x.k === k); if (c) return {v, c}; } return null; }
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-reg]"); if (!b || !D) return; const a = achaCli(b.dataset.k); if (!a) return;
+  reg = {...a, modo:b.dataset.reg}; const agora = toInput(Date.now());
+  $("#rT").textContent = {chg:"Registrar chegada", sai:"Registrar saída", ed:"Corrigir horários"}[reg.modo];
+  $("#rP").textContent = `${a.c.cli} · ${a.v.pl} · Viagem ${a.v.v}`;
+  $("#rChgW").classList.toggle("hide", reg.modo === "sai"); $("#rSaiW").classList.toggle("hide", reg.modo === "chg");
+  $("#rChg").value = a.c.chg ? toInput(a.c.chg) : agora; $("#rSai").value = a.c.sai ? toInput(a.c.sai) : (reg.modo === "sai" ? agora : "");
+  $("#rChg").max = $("#rSai").max = agora; $("#rObs").value = "";
+  const ultimo = reg.modo !== "chg" && a.v.cls.filter(x => x !== a.c).every(x => x.sai);
+  $("#rUlt").classList.toggle("hide", !ultimo);
+  const aberto = reg.modo === "chg" && a.v.cls.find(x => x !== a.c && x.chg && !x.sai);
+  $("#rAb").classList.toggle("hide", !aberto); if (aberto) $("#rAb").textContent = `⚠ O veículo ainda está sem saída em ${aberto.cli}. Registre essa saída primeiro para o tempo não ficar duplicado.`;
+  $("#rOk").className = "btn " + (reg.modo === "sai" ? "ok" : "pri"); $("#rOk").textContent = {chg:"Salvar chegada", sai:"Salvar saída", ed:"Salvar"}[reg.modo];
+  $("#mReg").classList.add("open");
+});
+$("#rNo").onclick = () => $("#mReg").classList.remove("open");
+$("#mReg").onclick = e => { if (e.target.id === "mReg") $("#mReg").classList.remove("open"); };
+$("#rOk").onclick = async () => {
+  const h = {};
+  if (reg.modo !== "sai") { h.chegada = fromInput($("#rChg").value); if (reg.modo === "chg" && !h.chegada) return toast("Informe a chegada", true); }
+  if (reg.modo !== "chg") { h.saida = fromInput($("#rSai").value); if (reg.modo === "sai" && !h.saida) return toast("Informe a saída", true); }
+  $("#rOk").disabled = true;
+  try { const r = await api("registrar", cred, reg.c.k, h, $("#rObs").value.trim()); $("#mReg").classList.remove("open");
+    if (r.finalizada) { D.viagens = D.viagens.filter(v => v !== reg.v); toast(`Viagem ${reg.v.v} finalizada — foi para o histórico`); }
+    else { Object.assign(reg.c, r); toast(reg.modo === "chg" ? "Chegada registrada" : reg.modo === "sai" ? "Saída registrada" : "Horários corrigidos"); }
+    render(); load(true); }
+  catch(e){ toast(msg(e), true); } finally { $("#rOk").disabled = false; }
+};
+
+/* ============================ editar viagem ============================ */
+let ed = null;
+function picks(el, opts, sel){ el.innerHTML = opts.map(o => `<button type="button" class="pick ${sel.some(s => norm(s) === norm(o)) ? "on" : ""}" data-p="${esc(o)}">${esc(o)}</button>`).join("") || `<span class="sm">Nada cadastrado.</span>`; }
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-ed]"); if (!b || !D) return; const v = D.viagens.find(x => x.v === b.dataset.ed); if (!v) return;
+  ed = {v, negs:[...v.negs], gers:[...v.gers]};
+  $("#eP").textContent = `Viagem ${v.v} · ${v.cls.length} cliente(s) · operador ${v.op || "–"}`;
+  $("#ePl").value = v.pl || ""; $("#eTr").value = v.tr || "";
+  $("#dlPl").innerHTML = D.listas.veic.map(x => `<option value="${esc(x[0])}">${esc(x[1])} · ${esc(x[2])}</option>`).join("");
+  $("#dlTr").innerHTML = D.listas.transp.map(x => `<option value="${esc(x)}">`).join("");
+  const sts = [...new Set(D.listas.status.concat(v.st ? [v.st] : []))];
+  $("#eSt").innerHTML = sts.map(s => `<option ${s===v.st?"selected":""}>${esc(s)}</option>`).join("");
+  const negOpts = [...new Set(D.listas.neg.map(x => x[0]).concat(v.negs))]; picks($("#eNeg"), negOpts, ed.negs);
+  $("#eGq").value = ""; desenhaGer(); avisoEd();
+  $("#mEd").classList.add("open");
+});
+function desenhaGer(){ const q = norm($("#eGq").value); const opts = [...new Set(D.listas.ger.map(x => x[0]).concat(ed.v.gers))].sort((a,b) => a.localeCompare(b));
+  picks($("#eGer"), opts.filter(o => !q || norm(o).includes(q) || ed.gers.some(s => norm(s) === norm(o))), ed.gers); }
+$("#eGq").oninput = desenhaGer;
+const togg = (arr, v) => { const i = arr.findIndex(x => norm(x) === norm(v)); i >= 0 ? arr.splice(i,1) : arr.push(v); };
+$("#eNeg").onclick = e => { const b = e.target.closest("[data-p]"); if (!b) return; togg(ed.negs, b.dataset.p); b.classList.toggle("on"); };
+$("#eGer").onclick = e => { const b = e.target.closest("[data-p]"); if (!b) return; togg(ed.gers, b.dataset.p); b.classList.toggle("on"); };
+$("#ePl").onchange = () => { const x = D.listas.veic.find(v => norm(v[0]) === norm($("#ePl").value)); if (x && x[2]) $("#eTr").value = x[2]; avisoEd(); };
+$("#ePl").oninput = $("#eTr").oninput = () => avisoEd();
+function avisoEd(){ const pl = $("#ePl").value.trim(), tr = $("#eTr").value.trim(), av = $("#eAv"), h = [];
+  const okPl = pl && D.listas.veic.some(x => norm(x[0]) === norm(pl)), okTr = tr && D.listas.transp.some(x => norm(x) === norm(tr));
+  if (!pl) h.push(`<b>⚠ Informe a placa do veículo</b>`);
+  else if (!okPl) h.push(`<b>⚠ Placa ${esc(pl.toUpperCase())} sem cadastro</b><label class="row"><input type="checkbox" id="eCadPl" checked> Cadastrar a placa com tipo <input id="eCadTp" list="dlTp" placeholder="Ex.: TOCO" style="width:120px;padding:6px 8px"></label><datalist id="dlTp">${[...new Set(D.listas.veic.map(x => x[1]).filter(Boolean))].map(x => `<option value="${esc(x)}">`).join("")}</datalist>`);
+  if (!tr) h.push(`<b>⚠ Informe a transportadora</b>`);
+  else if (!okTr) h.push(`<b>⚠ Transportadora "${esc(tr)}" sem cadastro</b><label class="row"><input type="checkbox" id="eCadTr" checked> Cadastrar esta transportadora</label>`);
+  const prev = {pl: $("#eCadPl") && $("#eCadPl").checked, tp: $("#eCadTp") && $("#eCadTp").value, tr: $("#eCadTr") && $("#eCadTr").checked};
+  av.innerHTML = h.join(""); av.classList.toggle("hide", !h.length);
+  if ($("#eCadPl") && prev.pl === false) $("#eCadPl").checked = false; if ($("#eCadTp") && prev.tp) $("#eCadTp").value = prev.tp; if ($("#eCadTr") && prev.tr === false) $("#eCadTr").checked = false; }
+$("#eNo").onclick = () => $("#mEd").classList.remove("open");
+$("#mEd").onclick = e => { if (e.target.id === "mEd") $("#mEd").classList.remove("open"); };
+$("#eOk").onclick = async () => {
+  const d = {placa:$("#ePl").value.trim().toUpperCase(), transp:$("#eTr").value.trim(), status:$("#eSt").value, negs:ed.negs, gers:ed.gers};
+  $("#eOk").disabled = true;
+  try {
+    if (d.transp && $("#eCadTr") && $("#eCadTr").checked) { await api("saveCad", cred, "transp", {Transportadora:d.transp}, ""); D.listas.transp.push(d.transp); }
+    if (d.placa && $("#eCadPl") && $("#eCadPl").checked) { const tp = ($("#eCadTp").value || "").trim().toUpperCase(); await api("saveCad", cred, "veic", {Placa:d.placa, Tipo:tp, Transportadora:d.transp}, ""); D.listas.veic.push([d.placa, tp, d.transp]); }
+    await api("editarViagem", cred, ed.v.v, d); Object.assign(ed.v, {pl:d.placa, tr:d.transp, st:d.status, negs:d.negs, gers:d.gers});
+    const x = D.listas.veic.find(v => norm(v[0]) === norm(d.placa)); ed.v.tp = x ? x[1] : "";
+    $("#mEd").classList.remove("open"); toast("Viagem atualizada"); render(); load(true); }
+  catch(e){ toast(msg(e), true); } finally { $("#eOk").disabled = false; }
+};
+
+/* ============================ RESUMO ============================ */
+const DIAS = ["0 DIA","1 DIA","2 DIAS","3 DIAS","4 DIAS","5 DIAS","6+ DIAS"];
+function aguardandoRes(){
+  const t = Date.now(), dirNeg = {}, dirGer = {}; D.listas.neg.forEach(x => { if (x[1]) dirNeg[norm(x[0])] = x[1]; }); D.listas.ger.forEach(x => { if (x[1]) dirGer[norm(x[0])] = x[1]; });
+  const out = [];
+  D.viagens.forEach(v => v.cls.filter(c => c.chg && !c.sai).sort((a,b) => a.chg - b.chg).slice(0,1).forEach(c => {
+    const neg = v.negs.length ? (v.negs.find(n => norm(n) === norm(c.neg)) || v.negs[0]) : c.neg;
+    const ger = v.gers.length ? (v.gers.find(g => norm(g) === norm(c.ger)) || v.gers[0]) : c.ger;
+    out.push({neg, ger, dir: dirNeg[norm(neg)] || dirGer[norm(ger)] || "SEM DIRETOR", h:(t - c.chg)/36e5}); }));
+  return out;
+}
+function agrupa(ag, f){ const m = {}; ag.forEach(r => { const k = f(r); const g = m[k.id] = m[k.id] || {...k, c:[0,0,0,0,0,0,0], max:0}; g.c[Math.min(6, Math.floor(r.h/24))]++; g.max = Math.max(g.max, r.h); });
+  return Object.values(m).map(g => ({...g, tot:g.c.reduce((a,b) => a+b, 0)})); }
+function tabelaRes(tit, rot2, ls, tot){
+  const cel = (g, T) => g.c.map((n,i) => `<td class="${!T && i>=1 && n ? "hot" : ""}">${n||""}</td>`).join("") + `<td>${g.tot}</td><td class="${!T && g.max>=24?"hot":""}">${dur(g.max)}</td>`;
+  let n0 = null;
+  return `<div class="box scroll" style="margin-bottom:16px"><table class="rt" style="min-width:820px"><caption>${tit}</caption><thead><tr><th style="text-align:left">NEGÓCIO</th>${rot2 ? `<th style="text-align:left">${rot2}</th>` : ""}${DIAS.map(d => `<th>${d}</th>`).join("")}<th>Total</th><th>Maior espera</th></tr></thead>
+    <tbody>${ls.map(g => { const n = g.neg !== n0 ? g.neg : ""; n0 = g.neg; return `<tr><td class="l" style="${n?"border-top:2px solid #404040":""}">${esc(n)}</td>${rot2 ? `<td class="l">${esc(g.nome)}</td>` : ""}${cel(g)}</tr>`; }).join("")}
+    ${tot ? `<tr class="tot"><td class="l" style="color:#fff;font-weight:700">Total Geral</td>${cel(tot, true)}</tr>` : ""}</tbody></table></div>`;
+}
+function resumoDados(){ const ag = aguardandoRes(), ord = (a,b) => String(a.neg).localeCompare(String(b.neg)) || b.tot - a.tot || b.max - a.max;
+  return {ag, neg: agrupa(ag, r => ({id:r.neg, neg:r.neg})).sort(ord), dir: agrupa(ag, r => ({id:r.neg+"|"+r.dir, neg:r.neg, nome:r.dir})).sort(ord),
+    ger: agrupa(ag, r => ({id:r.neg+"|"+r.ger, neg:r.neg, nome:r.ger})).sort(ord), tot: agrupa(ag, () => ({id:"t"}))[0]}; }
+function renderResumo(){ const R = resumoDados();
+  $("#rLead").textContent = `Veículos aguardando descarga agora, pelo tempo de espera no cliente · ${fmt(Date.now())} · 0 DIA = menos de 24h · cada veículo conta 1 vez, no negócio e gerente do cliente onde está aguardando`;
+  $("#rTabs").innerHTML = R.ag.length ? tabelaRes("TOTAL POR NEGÓCIO", null, R.neg, R.tot) + tabelaRes("POR DIRETOR", "DIRETOR", R.dir) + tabelaRes("POR GERENTE", "GERENTE", R.ger) : `<div class="box empty">Nenhum veículo aguardando descarga agora 👍</div>`; }
+$("#rWa").onclick = () => { const R = resumoDados(); let t = `📊 *PENDENTES DE DESCARGA — ${fmt(Date.now())}*\nTotal: *${R.ag.length}* veículo(s)\n`;
+  const bl = (tit, ls) => { t += `\n*${tit}*\n`; let n0 = null; ls.forEach(g => { if (g.neg !== n0) { t += `_${g.neg}_\n`; n0 = g.neg; }
+    t += `${g.max>=24?"🔴":g.max>=D.alertaH?"🟡":"🟢"} ${g.nome}: *${g.tot}* (${g.c.map((n,i) => n ? DIAS[i].toLowerCase()+": "+n : "").filter(Boolean).join(" · ")}) — maior ${dur(g.max)}\n`; }); };
+  bl("POR DIRETOR", R.dir); bl("POR GERENTE", R.ger); copiar(t); };
+
+/* ============================ IMPORTAR ============================ */
+const MAPA = Logica.MAPA;
+let impTs = null, impInfo = null;
+$("#impArq").onchange = async e => {
+  const f = e.target.files[0]; impTs = null; if (!f) return; $("#impCols").innerHTML = `<p class="sm">Lendo ${esc(f.name)}…</p>`; $("#impRes").innerHTML = "";
+  try { const abas = await lerPlanilha(f);
+    const aba = Logica.abaBase(abas);
+    if (!aba) throw new Error("Não encontrei as colunas Identificador e Cliente em nenhuma aba.");
+    const G = Logica.agruparBase(aba.linhas), col = G.col; impTs = G.ts; impInfo = G.info; const semPlaca = G.info.semPlaca;
+    const nomes = {viagem:"Identificador", cliente:"Cliente", nf:"Número NF", item:"Código item", placa:"Placa", transp:"Transportadora", supervisor:"Supervisor", operador:"Operador", peso:"Peso líquido", inicio:"Início real"};
+    $("#impCols").innerHTML = `<div class="sm" style="font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">Colunas na aba "${esc(aba.nome)}"</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;font-size:13px">${Object.keys(nomes).map(k => `<div>${col[k] ? '<b style="color:#2F9E44">✓</b>' : '<b style="color:#B4362F">✗</b>'} ${nomes[k]}</div>`).join("")}</div>`;
+    const exist = new Set(D.viagens.map(v => v.v)), novas = impTs.filter(t => !exist.has(t.viagem)), ncli = impTs.reduce((s,t) => s + t.clientes.length, 0);
+    $("#impRes").innerHTML = `<div class="cards c4">${[["Linhas lidas", impInfo.linhas.toLocaleString("pt-BR")], ["Viagens", impTs.length], ["Viagens novas", novas.length], ["Sem placa (com alerta)", semPlaca]].map((c,i) => `<div class="card" style="border-top-color:${i===2?"#2F9E44":i===3?"#9AA3AF":"#1B2952"}"><div class="l">${c[0]}</div><div class="v">${c[1]}</div></div>`).join("")}</div>
+      <div class="box scroll"><table style="min-width:620px"><caption style="text-align:left;padding:11px 14px;font-weight:600;color:#1B2952">Prévia das viagens novas (${ncli} clientes no arquivo)</caption><thead><tr><th>Viagem</th><th>Placa</th><th>Transportadora</th><th>Clientes</th><th>NF 1ª / última</th><th>Peso</th></tr></thead>
+      <tbody>${novas.slice(0,8).map(t => `<tr><td>${esc(t.viagem)}</td><td>${esc(t.placa)}</td><td>${esc(t.transp)}</td><td>${t.clientes.length}</td><td>${esc(t.nf1)} / ${esc(t.nf2)}</td><td>${kg(t.peso)}</td></tr>`).join("") || `<tr><td colspan="6" class="empty">Nenhuma viagem nova — só atualiza as existentes.</td></tr>`}</tbody></table></div>
+      <div class="row" style="justify-content:flex-end"><button class="btn gh" id="impCanc">Cancelar</button><button class="btn pri" id="impOk">Importar ${novas.length} viagens novas e atualizar ${impTs.length - novas.length}</button></div>`;
+    $("#impCanc").onclick = () => { impTs = null; $("#impRes").innerHTML = ""; $("#impCols").innerHTML = ""; $("#impArq").value = ""; };
+    $("#impOk").onclick = importar;
+  } catch(err){ $("#impCols").innerHTML = `<p style="color:#B4362F;font-weight:600">${esc(msg(err))}</p>`; }
+};
+async function importar(){ const b = $("#impOk"); b.disabled = true; b.textContent = "Importando…";
+  try { const r = await api("importarBase", cred, impTs, impInfo);
+    $("#impRes").innerHTML = `<div class="box" style="padding:16px;border-top:4px solid #2F9E44"><b style="color:#2F9E44">Importação concluída</b><p style="margin:6px 0 0">${r.novas} viagens novas · ${r.atualizadas} atualizadas · ${r.clientesNovos} clientes novos · ${r.jaFinalizadas} já estavam finalizadas · ${impInfo.semPlaca} sem placa.</p></div>
+      ${(r.pend.ger || r.pend.neg || r.pend.placa || r.pend.semPlaca || r.pend.transp) ? `<div class="warn"><b>Pendências — aparecem com alerta no painel</b>${r.pend.semPlaca ? `<div>· ${r.pend.semPlaca} viagens sem placa</div>` : ""}${r.pend.transp ? `<div>· ${r.pend.transp} viagens com transportadora em branco ou sem cadastro</div>` : ""}${r.pend.ger ? `<div>· ${r.pend.ger} clientes com supervisor sem gerente cadastrado</div>` : ""}${r.pend.neg ? `<div>· ${r.pend.neg} clientes com item sem negócio cadastrado</div>` : ""}${r.pend.placa ? `<div>· ${r.pend.placa} viagens com placa sem cadastro</div>` : ""}<span>Dá para escolher direto no painel (✎) ou completar em Cadastros.</span></div>` : ""}`;
+    $("#impArq").value = ""; impTs = null; await load(true); }
+  catch(e){ toast(msg(e), true); b.disabled = false; b.textContent = "Tentar de novo"; } }
+
+/* ============================ CADASTROS ============================ */
+const CAD = {
+  veic:   {rot:"Veículos", desc:"Placa → tipo de veículo e transportadora. Ao escolher a placa no painel, a transportadora vem junto.", cols:["Placa","Tipo","Transportadora"], imp:{Placa:["PLACA","Placa"], Tipo:["TIPOVEÍCULO","Tipo veículo","Tipo"], Transportadora:["TRANSPORTADOR","Transportadora"]}},
+  transp: {rot:"Transportadoras", desc:"Lista do campo Transportadora. Novas transportadoras da base entram sozinhas.", cols:["Transportadora"], imp:{Transportadora:["TRANSPORTADOR","Transportadora"]}},
+  ger:    {rot:"Gerentes", desc:"Lista do campo Gerente e diretor de cada gerente (usado no Resumo).", cols:["Gerente","Diretor"], imp:{Gerente:["GERENTE","Gerente","NM_TATICO"], Diretor:["DIRETOR","Diretor"]}},
+  neg:    {rot:"Negócios", desc:"Lista do campo Negócio. Diretor fixo: quando preenchido, vale para todo o negócio no Resumo (ex.: ALIM. PREP. → Nelson).", cols:["Negócio","Diretor fixo"]},
+  status: {rot:"Status", desc:"Opções do campo Status da viagem.", cols:["Status"]},
+  sup:    {rot:"Supervisor → gerente", desc:"Preenchimento automático: supervisor da base → gerente sugerido.", cols:["Supervisor","Gerente"], adm:1, imp:{Supervisor:["NM_SUPERVISOR","Supervisor"], Gerente:["NM_TATICO","Gerente"]}},
+  item:   {rot:"Itens → negócio", desc:"Preenchimento automático: código do item → negócio sugerido.", cols:["Cd Item","Descrição","Negócio"], adm:1, imp:{"Cd Item":["Cd Item","Código item"], "Descrição":["Nm Item","Descrição"], "Negócio":["NEGOCIO AGRUP","Negócio"]}},
+  eq:     {rot:"Equipe", desc:"Quem entra no app. Administrador importa base e cadastra regras; operador lança horários e edita viagens.", cols:["Nome","PIN","Perfil"], adm:1}
+};
+let cadEdit = null, cadRows = [], cadT = null;
+function renderCad(){ if (!D) return; if (CAD[cadTipo].adm && !D.admin) cadTipo = "veic";
+  $("#kTabs").innerHTML = Object.keys(CAD).filter(k => D.admin || !CAD[k].adm).map(k => `<button class="tab ${k===cadTipo?"on":""}" data-t="${k}">${CAD[k].rot}</button>`).join("");
+  const d = CAD[cadTipo]; $("#kTit").textContent = d.rot; $("#kDesc").textContent = d.desc; $("#kImpBtn").classList.toggle("hide", !D.admin || !d.imp);
+  $("#kHead").innerHTML = d.cols.map(c => `<th>${c}</th>`).join("") + "<th></th>"; formCad(); listaCad(); }
+async function listaCad(){ $("#kBody").innerHTML = `<tr><td colspan="9" class="empty">Carregando…</td></tr>`;
+  try { const r = await api("listCad", cred, cadTipo, $("#kQ").value); cadRows = r.rows;
+    $("#kBody").innerHTML = r.rows.length ? r.rows.map((row,i) => `<tr>${row.map(v => `<td>${esc(v)}</td>`).join("")}<td style="text-align:right;white-space:nowrap"><button class="btn gh" data-ced="${i}" style="padding:6px 10px">Editar</button> <button class="btn dang" data-cdel="${i}" style="padding:6px 10px">Excluir</button></td></tr>`).join("") : `<tr><td colspan="9" class="empty">Nenhum registro.</td></tr>`;
+    $("#kTot").textContent = `${r.achados.toLocaleString("pt-BR")} de ${r.total.toLocaleString("pt-BR")} registros` + (r.achados > r.rows.length ? ` · mostrando ${r.rows.length}, use a busca` : ""); }
+  catch(e){ $("#kBody").innerHTML = `<tr><td colspan="9" class="empty">${esc(msg(e))}</td></tr>`; } }
+function formCad(){ const d = CAD[cadTipo], v = cadEdit ? Object.fromEntries(d.cols.map((c,i) => [c, cadRows[cadEdit.i][i]])) : {};
+  const dl = {Transportadora: D.listas.transp, Gerente: D.listas.ger.map(x => x[0]), Negócio: D.listas.neg.map(x => x[0]), Diretor: [...new Set(D.listas.ger.map(x => x[1]).filter(Boolean))], "Diretor fixo": [...new Set(D.listas.ger.map(x => x[1]).filter(Boolean))]};
+  if (cadTipo === "transp" || cadTipo === "ger" && false) delete dl.Transportadora;
+  $("#kForm").innerHTML = `<h3 style="margin:0;font:600 19px Oswald,'Arial Narrow',sans-serif;color:#1B2952">${cadEdit ? "Editar" : "Novo"}: ${d.rot.toLowerCase()}</h3>
+    ${d.cols.map((c,i) => c === "Perfil" ? `<div class="fld"><label for="f${i}">${c}</label><select id="f${i}">${["Operador","Administrador"].map(o => `<option ${v[c]===o?"selected":""}>${o}</option>`).join("")}</select></div>`
+      : `<div class="fld"><label for="f${i}">${c}</label><input id="f${i}" ${dl[c] && !(i===0) ? `list="dlf${i}"` : ""} value="${esc(c==="PIN" ? "" : v[c] ?? "")}" ${c==="PIN" ? `type="password" inputmode="numeric" placeholder="${cadEdit ? "Em branco = mantém" : "PIN de acesso"}"` : ""}>${dl[c] && i ? `<datalist id="dlf${i}">${dl[c].map(o => `<option value="${esc(o)}">`).join("")}</datalist>` : ""}</div>`).join("")}
+    <div class="row"><button class="btn pri" id="kSalvar" style="flex:1">Salvar</button>${cadEdit ? `<button class="btn gh" id="kNovo">Cancelar</button>` : ""}</div>`;
+  $("#kSalvar").onclick = salvarCad; const n = $("#kNovo"); if (n) n.onclick = () => { cadEdit = null; formCad(); }; }
+async function salvarCad(){ const d = CAD[cadTipo], o = {}; d.cols.forEach((c,i) => o[c] = $("#f" + i).value.trim()); $("#kSalvar").disabled = true;
+  try { await api("saveCad", cred, cadTipo, o, cadEdit ? cadEdit.chave : ""); toast("Cadastro salvo"); cadEdit = null; await load(true); formCad(); listaCad(); }
+  catch(e){ toast(msg(e), true); } finally { const b = $("#kSalvar"); if (b) b.disabled = false; } }
+$("#kTabs").onclick = e => { const b = e.target.closest("[data-t]"); if (b) { cadTipo = b.dataset.t; cadEdit = null; $("#kQ").value = ""; renderCad(); } };
+$("#kQ").oninput = () => { clearTimeout(cadT); cadT = setTimeout(listaCad, 350); };
+$("#kBody").onclick = async e => { const a = e.target.closest("[data-ced]"), b = e.target.closest("[data-cdel]");
+  if (a) { const i = Number(a.dataset.ced); cadEdit = {i, chave:cadRows[i][0]}; formCad(); window.scrollTo(0,0); }
+  if (b) { const i = Number(b.dataset.cdel); if (!await confirmar(`Excluir "${cadRows[i][0]}"?`)) return;
+    try { await api("delCad", cred, cadTipo, cadRows[i][0]); toast("Excluído"); listaCad(); load(true); } catch(err){ toast(msg(err), true); } } };
+$("#kArq").onchange = async e => { const f = e.target.files[0]; if (!f) return; const d = CAD[cadTipo];
+  try { const abas = await lerPlanilha(f), req = Object.keys(d.imp);
+    const {achou, rows} = Logica.linhasCadastro(abas, d.imp, cadTipo);
+    if (!achou) throw new Error(`Não encontrei as colunas ${req.slice(0,2).map(c => d.imp[c][0]).join(" e ")} em nenhuma aba.`);
+    if (!await confirmar(`Substituir "${d.rot}" por ${rows.length} linhas da aba "${achou.a.nome}"?`)) return;
+    toast("Importando…"); const r = await api("importCad", cred, cadTipo, rows); toast(`${r.linhas} linhas importadas`); await load(true); listaCad(); }
+  catch(err){ toast(msg(err), true); } finally { e.target.value = ""; } };
+
+/* ============================ HISTÓRICO ============================ */
+(function(){ const d = new Date(), p = n => String(n).padStart(2,"0"); $("#eDe").value = `${d.getFullYear()}-${p(d.getMonth()+1)}-01`; $("#eAte").value = `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; })();
+async function buscaHist(){ if (!cred) return; $("#hRes").innerHTML = `<p class="sm">Carregando…</p>`;
+  try { const r = await api("getHistorico", cred, $("#hQ").value);
+    $("#hRes").innerHTML = r.length ? `<table style="min-width:620px"><thead><tr><th>Viagem</th><th>Placa</th><th>Transportadora</th><th>Gerente</th><th>Clientes</th><th>Início</th><th>Finalizada</th><th></th></tr></thead><tbody>
+      ${r.map(x => `<tr><td><b>${esc(x.v)}</b></td><td>${esc(x.pl)}</td><td>${esc(x.tr)}</td><td class="sm">${esc(x.gers)}</td><td>${x.cls}</td><td class="sm">${esc(x.ini)}</td><td class="sm">${esc(x.fim)}</td>
+      <td><button class="btn gh" data-desarq="${esc(x.v)}" style="padding:6px 10px">Reabrir</button></td></tr>`).join("")}</tbody></table>` : `<p class="sm">Nenhuma viagem no histórico${$("#hQ").value ? " com essa busca" : ""}.</p>`; }
+  catch(e){ $("#hRes").innerHTML = `<p class="sm">${esc(msg(e))}</p>`; } }
+$("#hBus").onclick = buscaHist; $("#hQ").onkeydown = e => { if (e.key === "Enter") buscaHist(); };
+$("#hRes").onclick = async e => { const b = e.target.closest("[data-desarq]"); if (!b) return; if (!await confirmar(`Reabrir a viagem ${b.dataset.desarq}? Ela volta ao painel com o último cliente sem saída.`)) return;
+  try { await api("desarquivar", cred, b.dataset.desarq); toast("Viagem reaberta no painel"); buscaHist(); load(true); } catch(err){ toast(msg(err), true); } };
+$("#eBaixar").onclick = async () => { const b = $("#eBaixar"); b.disabled = true; b.textContent = "Gerando…";
+  try { const rows = await api("getExport", cred, {de:new Date($("#eDe").value + "T00:00").getTime(), ate:new Date($("#eAte").value + "T00:00").getTime(), andamento:$("#eAnd").checked});
+    if (!rows.length) return toast("Nada encontrado nesse período", true);
+    const cab = ["Viagem","Placa","Tipo veículo","Transportadora","Operador","Negócios","Gerentes","Status","NF primeira","NF última","Início real","Seq cliente","Cliente","Negócio (cliente)","Gerente (cliente)","Qtd NFs","Peso líquido","Chegada","Saída","Horas no cliente","Diárias","Chegada por","Saída por","Obs","Finalizada em"];
+    if (IS_LOCAL) { const ser = ExcelBackend._interno.ser;
+      const linhas = rows.map(r => r.map((v,i) => [10,17,18,24].includes(i) ? ser(v) : (i === 19 && v !== "" ? Math.round(v*100)/100 : v)));
+      const nome = await api("exportarParaAba", "Exportação", cab, linhas); return toast(`${rows.length} linhas exportadas na aba "${nome}"`); }
+    await xlsx();
+    const dt = v => v ? new Date(v) : "";
+    const aoa = [cab].concat(rows.map(r => r.map((v,i) => [10,17,18,24].includes(i) ? dt(v) : (i === 19 && v !== "" ? Math.round(v*100)/100 : v))));
+    const ws = XLSX.utils.aoa_to_sheet(aoa, {cellDates:true, dateNF:"dd/mm/yyyy hh:mm"}); ws["!autofilter"] = {ref: ws["!ref"]};
+    ws["!cols"] = cab.map((c,i) => ({wch: [3,5,6,12].includes(i) ? 30 : 14}));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Histórico"); XLSX.writeFile(wb, `Descargas_${$("#eDe").value}_a_${$("#eAte").value}.xlsx`);
+    toast(`${rows.length} linhas exportadas`); }
+  catch(e){ toast(msg(e), true); } finally { b.disabled = false; b.textContent = "Gerar exportação"; } };
+$("#eSalva").onclick = async () => { try { await api("saveConfig", cred, {alertaH: $("#eAl").value}); toast("Parâmetro salvo"); load(true); } catch(e){ toast(msg(e), true); } };
+
+/* ============================ demonstração ============================ */
+const Demo = (() => {
+  const H = 36e5, now = Date.now(); let s = 11; const rnd = () => (s = (s*9301+49297)%233280)/233280;
+  const negs = ["ALIM. PREP.","IN NATURA","LINHA FESTA","M. LEVE"], gers = [["Max Souza","Nelson Fecher"],["Jhone Costa","Nelson Fecher"],["Bruno Azevedo","Luiz Claudio"],["Cesar Oliveira","Nelson Fecher"],["Gabriel Rey","Nelson Fecher"]];
+  const clis = ["Supermercado Bela Vista","Atacado Horizonte","Rede Mercado Popular","Padaria Estrela","Hiper Costa Verde","Mercearia Dois Irmãos","Atacarejo Sol Nascente","Comercial Bom Preço","Mercado São Jorge","Distribuidora Alvorada","Casa Guanabara Loja 12","Soberano Alimentos","Dom Atacarejo","Assaí Campos"];
+  const trs = ["Transp. Litoral","Rota Sul Log.","Expresso Norte","WDR Log"], tps = ["Toco","Truck","VUC","Carreta","3/4"], ops = ["Alessandra B.","Anderson M.","Jhonata O.","Karolayne T."];
+  const vs = [], hist = [];
+  for (let i = 0; i < 12; i++) { const n = 1 + Math.floor(rnd()*4), ini = now - (4 + rnd()*50)*H, nf0 = 512000 + i*40, cls = [];
+    let tcur = ini + (1 + rnd()*4)*H; const prog = i < 8 ? Math.floor(rnd()*(n+1)) : 0;
+    for (let k = 0; k < n; k++) { const g = gers[Math.floor(rnd()*gers.length)], ng = negs[Math.floor(rnd()*negs.length)]; let chg = null, sai = null;
+      if (k < prog || (k === prog && i < 6)) { chg = Math.min(now - .3*H, tcur); if (k < prog) { sai = Math.min(now - .1*H, chg + (.5 + rnd()*10)*H); tcur = sai + (.5 + rnd()*2)*H; } else if (i < 2) chg = now - (26 + i*20)*H; }
+      cls.push({k:`${34709000+i}|${clis[(i*3+k)%clis.length].toUpperCase()}`, sq:k+1, cli:clis[(i*3+k)%clis.length], neg:ng, ger:g[0], nfs:1+Math.floor(rnd()*3), kg:Math.round(80+rnd()*900), chg, sai, chgPor:chg?"Felipe":"", saiPor:sai?"Felipe":"", obs:""}); }
+    vs.push({v:String(34709000+i), pl:`KQK${i}${String.fromCharCode(65+i)}${10+i}`, tp:tps[i%5], tr:trs[i%4], op:ops[i%4], negs:[...new Set(cls.map(c => c.neg))], gers:[...new Set(cls.map(c => c.ger))],
+      st: cls.some(c => c.chg && !c.sai) ? "Aguardando descarga" : "Em rota", nf1:String(nf0), nf2:String(nf0 + n*2), nfs:n*2, kg:cls.reduce((a,c) => a + c.kg, 0), ini, cls}); }
+  vs[9].pl = ""; vs[9].tp = ""; vs[10].pl = "RJX9Z99"; vs[10].tp = ""; vs[11].tr = ""; vs[8].tr = "Transp. Nova Era";
+  const listas = {status:["Em rota","Aguardando descarga","Descarregando","Retido","Devolução","Finalizada"], transp:trs, neg:[["ALIM. PREP.","Nelson Fecher"],["IN NATURA","Luiz Claudio"],["LINHA FESTA",""],["M. LEVE",""]], ger:gers, veic:vs.filter((v,i) => i < 9 || i === 11).map(v => [v.pl, v.tp.toUpperCase(), v.tr])};
+  const cads = {veic:listas.veic, transp:trs.map(t => [t]), ger:gers, neg:listas.neg, status:listas.status.map(x => [x]), sup:[["Leandro Carvalho","Jhone Costa"]], item:[["630867","KIT FESTA","LINHA FESTA"]], eq:[["Felipe","••••","Administrador"],["Alessandra B.","••••","Operador"]]};
+  const w = v => new Promise(r => setTimeout(() => r(JSON.parse(JSON.stringify(v))), 120));
+  return {
+    getEquipe: () => w(["Felipe","Alessandra B."]),
+    getData: c => c && c.h ? w({eu:c.nome, admin:c.nome === "Felipe", agora:Date.now(), viagens:vs, alertaH:4, ultImp:now, listas}) : Promise.reject(new Error("PIN inválido")),
+    registrar(c, k, h, obs){ const v = vs.find(x => x.cls.some(y => y.k === k)), cl = v.cls.find(y => y.k === k);
+      const chg = "chegada" in h ? (h.chegada || null) : cl.chg, sai = "saida" in h ? (h.saida || null) : cl.sai;
+      if (sai && !chg) return Promise.reject(new Error("Registre a chegada antes da saída")); if (sai && sai < chg) return Promise.reject(new Error("Saída antes da chegada"));
+      Object.assign(cl, {chg, sai}); if ("chegada" in h) cl.chgPor = c.nome; if ("saida" in h) cl.saiPor = c.nome; if (obs) cl.obs = obs;
+      if (v.cls.every(y => y.sai)) { vs.splice(vs.indexOf(v), 1); hist.unshift(v); return w({finalizada:true}); }
+      v.st = v.cls.some(y => y.chg && !y.sai) ? "Aguardando descarga" : "Em rota";
+      return w({finalizada:false, chg:cl.chg, sai:cl.sai, chgPor:cl.chgPor, saiPor:cl.saiPor, obs:cl.obs}); },
+    editarViagem(c, v, d){ Object.assign(vs.find(x => x.v === v), {pl:d.placa, tr:d.transp, st:d.status, negs:d.negs, gers:d.gers}); return w(true); },
+    importarBase: (c, ts) => w({novas:ts.filter(t => !vs.some(v => v.v === t.viagem)).length, atualizadas:ts.filter(t => vs.some(v => v.v === t.viagem)).length, jaFinalizadas:0, clientesNovos:5, pend:{ger:2, neg:1, placa:3}}),
+    listCad: (c, t, q) => { const all = cads[t].filter(r => !q || r.join(" ").toUpperCase().includes(q.toUpperCase())); return w({total:cads[t].length, achados:all.length, rows:all}); },
+    saveCad: (c, t, o, ant) => { const row = Object.values(o), i = cads[t].findIndex(r => r[0] === (ant || row[0])); if (i >= 0) cads[t][i] = row; else cads[t].push(row);
+      if (t === "transp" && !listas.transp.includes(row[0])) listas.transp.push(row[0]); if (t === "veic") { listas.veic.push(row); const v = vs.find(x => x.pl === row[0]); if (v) v.tp = row[1]; } return w(true); },
+    delCad: (c, t, k) => { cads[t] = cads[t].filter(r => r[0] !== k); return w(true); },
+    importCad: (c, t, rs) => { cads[t] = rs.map(o => Object.values(o)); return w({linhas:rs.length}); },
+    getHistorico: () => w(hist.map(v => ({v:v.v, pl:v.pl, tr:v.tr, gers:v.gers.join(" / "), cls:v.cls.length, ini:fmt(v.ini), fim:fmt(Date.now())})).concat([{v:"34700001", pl:"ABC1D23", tr:"WDR Log", gers:"Max Souza", cls:3, ini:"05/12 06:10", fim:"06/12 15:40"}])),
+    desarquivar: (c, v) => { const i = hist.findIndex(x => x.v === v); if (i >= 0) { const x = hist.splice(i,1)[0]; x.cls[x.cls.length-1].sai = null; vs.push(x); } return w(true); },
+    getExport: () => w([]), saveConfig: () => w(true)
+  };
+})();
+
+function iniciar(noExcel){
+  IS_LOCAL = !!noExcel;
+  if (!IS_LOCAL) { $("#demo").style.display = "block"; $("#demoHint").classList.remove("hide"); }
+  load();
+}
+if (window.Office && Office.onReady) Office.onReady(i => iniciar(i && i.host === Office.HostType.Excel)); else iniciar(false);
+window.addEventListener("resize", () => { clearTimeout(window._rz); window._rz = setTimeout(() => { if (D && view === "painel") renderPainel(); }, 200); });
+setInterval(() => { if (cred && D && document.visibilityState === "visible" && !$(".modal.open") && view !== "importar") load(true); }, 60000);
+</script>
+</body>
+</html>

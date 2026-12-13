@@ -1,0 +1,62 @@
+/* Teste da tela no navegador, com o Excel simulado. Uso: node testes/teste-tela.js <Controle_Descargas.xlsx> <pasta_prints> */
+const {chromium} = require(process.env.PW || "playwright");
+const fs = require("fs"), path = require("path"), http = require("http");
+const raiz = path.join(__dirname, ".."), arq = process.argv[2], out = process.argv[3] || "/tmp/shots";
+const srv = http.createServer((q, r) => { const f = path.join(raiz, decodeURIComponent(q.url.split("?")[0]));
+  if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader("Content-Type", f.endsWith(".html") ? "text/html; charset=utf-8" : "application/javascript"); r.end(fs.readFileSync(f)); });
+(async () => {
+  await new Promise(ok => srv.listen(8765, ok));
+  const b = await chromium.launch({executablePath:"/usr/bin/google-chrome", args:["--no-sandbox"]});
+  const pg = await b.newPage({viewport:{width:400, height:860}});
+  const erros = []; pg.on("pageerror", e => erros.push(e.message)); pg.on("console", m => { if (m.type() === "error") erros.push(m.text()); });
+  await pg.route(/fonts\.googleapis|fonts\.gstatic/, r => r.fulfill({status:200, body:""}));
+  await pg.route(/appsforoffice/, r => r.fulfill({status:200, contentType:"application/javascript",
+    body:`window.Office={HostType:{Excel:"Excel"},onReady:cb=>setTimeout(()=>cb({host:"Excel",platform:"OfficeOnline"}),50)};`}));
+  const mock = fs.readFileSync(path.join(__dirname, "mock-excel.js"), "utf8");
+  await pg.addInitScript(`(function(){ const module={exports:{}}; ${mock}; window.Excel = module.exports.criarExcel().Excel; })();`);
+  await pg.goto("http://localhost:8765/app/taskpane.html");
+  await pg.waitForSelector("#lNovo:not(.hide)"); await pg.screenshot({path:out + "/01-primeiro-acesso.png"});
+  await pg.fill("#lNovo", "Felipe"); await pg.fill("#lPin", "1234"); await pg.click("#lOk");
+  await pg.waitForSelector("#v-painel.on"); await pg.screenshot({path:out + "/02-painel-vazio.png"});
+  // cadastros via tela: veículos
+  await pg.click('#nav button[data-v="cadastros"]'); await pg.waitForSelector("#kTabs .tab");
+  for (const t of ["veic","sup","item"]) {
+    await pg.click(`#kTabs [data-t="${t}"]`); await pg.setInputFiles("#kArq", arq);
+    await pg.waitForSelector("#mConf.open", {timeout:60000}); console.log("confirmação:", await pg.textContent("#cfT")); await pg.click("#cfOk");
+    await pg.waitForFunction(() => /importadas/.test(document.querySelector("#toast").textContent), null, {timeout:120000});
+    console.log("  ", await pg.textContent("#toast"));
+  }
+  await pg.screenshot({path:out + "/03-cadastros.png"});
+  // importar base
+  await pg.click('#nav button[data-v="importar"]'); await pg.setInputFiles("#impArq", arq);
+  await pg.waitForSelector("#impOk", {timeout:60000}); await pg.screenshot({path:out + "/04-importar-previa.png", fullPage:true});
+  await pg.click("#impOk"); await pg.waitForFunction(() => /concluída/.test(document.querySelector("#impRes").textContent), null, {timeout:120000});
+  console.log("importação:", (await pg.textContent("#impRes")).replace(/\s+/g," ").slice(0, 300));
+  await pg.screenshot({path:out + "/05-importar-fim.png", fullPage:true});
+  // painel
+  await pg.click('#nav button[data-v="painel"]'); await pg.waitForSelector("#pList .vc");
+  console.log("cards no painel:", await pg.$$eval("#pList .vc", x => x.length));
+  // chegada no 1º card com vários clientes
+  const multi = await pg.$$eval("#pList .vc", xs => { const x = xs.find(e => /clientes/.test(e.querySelector(".vc-act").textContent)); return x && x.dataset.v; });
+  await pg.click(`#pList .vc[data-v="${multi}"] [data-reg="chg"]`); await pg.waitForSelector("#mReg.open");
+  await pg.screenshot({path:out + "/06-registrar-chegada.png"});
+  await pg.evaluate(() => { const d = new Date(Date.now() - 27*36e5); document.querySelector("#rChg").value = new Date(d - d.getTimezoneOffset()*6e4).toISOString().slice(0,16); });
+  await pg.click("#rOk"); await pg.waitForFunction(() => /Chegada registrada/.test(document.querySelector("#toast").textContent));
+  await pg.waitForTimeout(400);
+  await pg.click(`#pList .vc[data-v="${multi}"] .sm`); await pg.waitForTimeout(200);
+  await pg.screenshot({path:out + "/07-painel-card-aberto.png"});
+  // editar
+  await pg.click(`#pList .vc[data-v="${multi}"] [data-ed]`); await pg.waitForSelector("#mEd.open"); await pg.screenshot({path:out + "/08-editar.png", fullPage:true});
+  await pg.click("#eNo");
+  // filtros pendência
+  await pg.click("#pPend"); await pg.waitForTimeout(200); await pg.screenshot({path:out + "/09-pendencias.png"});
+  // resumo
+  await pg.click('#nav button[data-v="resumo"]'); await pg.waitForTimeout(300); await pg.screenshot({path:out + "/10-resumo.png", fullPage:true});
+  // histórico / saída final
+  await pg.click('#nav button[data-v="historico"]'); await pg.waitForTimeout(500); await pg.screenshot({path:out + "/11-historico.png", fullPage:true});
+  // tela larga
+  await pg.setViewportSize({width:1400, height:900}); await pg.click('#nav button[data-v="painel"]'); await pg.waitForTimeout(400);
+  await pg.screenshot({path:out + "/12-painel-largo.png"});
+  console.log("erros no console:", erros.length ? erros : "nenhum");
+  await b.close(); srv.close();
+})().catch(e => { console.error("FALHOU", e); process.exit(1); });
