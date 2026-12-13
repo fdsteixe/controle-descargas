@@ -31,11 +31,69 @@ function api(fn, args) {
   try {
     const r = ExcelBackend[fn].apply(null, args);
     if (nome) cache.remove(chave);
+    if (fn === "importarBase") limparUmaVezPorDia();
     return r === undefined ? null : JSON.parse(JSON.stringify(r));
   } catch (e) {
     if (nome && /PIN/.test(e && e.message)) cache.put(chave, String(Number(cache.get(chave) || 0) + 1), BLOQUEIO_S);
     throw e;
   } finally { if (!leitura) lock.releaseLock(); }
+}
+
+/* ============ limpeza do histórico já copiado para o Excel ============
+   O fluxo do Power Automate copia o histórico para o Excel Online de hora em hora e, a cada
+   cópia bem-sucedida, acrescenta uma linha na aba Copia_Excel. Aqui apagamos do Google as
+   viagens finalizadas há mais de DIAS_HIST dias E que já existiam numa cópia confirmada.
+   Roda junto com a importação da base Ravex (no máximo 1 vez por dia). */
+const DIAS_HIST = 30, ABA_LOG = "Copia_Excel";
+
+function limparUmaVezPorDia() {
+  const cache = CacheService.getScriptCache();
+  if (cache.get("limpeza")) return;
+  try { const r = limparHistorico(); cache.put("limpeza", "1", 20 * 3600); console.log("Limpeza do histórico: " + JSON.stringify(r)); }
+  catch (e) { console.error("Limpeza do histórico falhou: " + (e && e.stack || e)); }
+}
+
+/** data/hora de uma célula (Date ou texto "dd/mm/aaaa hh:mm") → ms */
+function msDe(v) {
+  if (Object.prototype.toString.call(v) === "[object Date]") return v.getTime();
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/.exec(String(v || "").trim());
+  return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0) + 3, +(m[5] || 0)) : null;   // Brasília = UTC-3
+}
+
+/** apaga as linhas antigas; agora = ms (para testes). Devolve o que fez. */
+function limparHistorico(agora) {
+  const ss = SpreadsheetApp.getActive(), log = ss.getSheetByName(ABA_LOG);
+  if (!log || log.getLastRow() < 2) return { apagadas: 0, motivo: "sem cópia confirmada para o Excel ainda" };
+  const datas = log.getRange(2, 1, log.getLastRow() - 1, 1).getValues().map(l => msDe(l[0])).filter(x => x);
+  if (!datas.length) return { apagadas: 0, motivo: "sem cópia confirmada para o Excel ainda" };
+  const ultimaCopia = Math.max.apply(null, datas);
+  agora = agora || Date.now();
+  // só o que terminou há mais de 30 dias E pelo menos 1 dia antes da última cópia confirmada
+  const limite = Math.min(agora - DIAS_HIST * 864e5, ultimaCopia - 864e5);
+  const hv = ss.getSheetByName("Hist_Viagens"), hc = ss.getSheetByName("Hist_Clientes");
+  const velhas = {};
+  const nv = filtrar(hv, "Finalizada em", (l, i) => { const t = msDe(l[i.fim]); if (t && t < limite) { velhas[String(l[i.v]).trim()] = 1; return false; } return true; });
+  const nc = filtrar(hc, null, (l, i) => !velhas[String(l[i.v]).trim()]);
+  // a aba de log não precisa crescer para sempre
+  if (log.getLastRow() > 201) log.deleteRows(2, log.getLastRow() - 201);
+  return { apagadasViagens: nv, apagadasClientes: nc, limite: new Date(limite).toISOString() };
+}
+
+/** mantém só as linhas em que manter() = true; reescreve a aba de uma vez (rápido). Devolve quantas saíram. */
+function filtrar(sh, colFim, manter) {
+  if (!sh || sh.getLastRow() < 2) return 0;
+  const w = sh.getLastColumn(), cab = sh.getRange(1, 1, 1, w).getValues()[0].map(String);
+  const i = { v: cab.indexOf("Viagem"), fim: colFim ? cab.indexOf(colFim) : -1 };
+  if (i.v < 0 || (colFim && i.fim < 0)) throw new Error("Colunas não encontradas em " + sh.getName());
+  const n = sh.getLastRow() - 1, rg = sh.getRange(2, 1, n, w), linhas = rg.getValues();
+  const ficam = linhas.filter(l => l.join("") === "" || manter(l, i)).filter(l => l.join("") !== "");
+  const saem = linhas.filter(l => l.join("") !== "").length - ficam.length;
+  if (!saem) return 0;
+  rg.clearContent();
+  if (ficam.length) sh.getRange(2, 1, ficam.length, w).setValues(ficam);
+  const sobra = n - Math.max(1, ficam.length);          // deixa ao menos 1 linha (tabela vazia = 1 linha vazia)
+  if (sobra > 0) sh.deleteRows(2 + Math.max(1, ficam.length), sobra);
+  return saem;
 }
 
 /** rode uma vez pelo editor para autorizar e ajustar o fuso da planilha */
