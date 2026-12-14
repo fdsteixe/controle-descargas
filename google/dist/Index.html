@@ -50,6 +50,7 @@ tr.sub td{background:#FAFBFD;font-size:12.5px}tr.sub td:first-child{border-left:
 .chip{border:1px solid var(--line);background:#fff;color:var(--soft);border-radius:999px;padding:7px 12px;font:600 12.5px 'IBM Plex Sans',system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 .chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
 input,select{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:14px 'IBM Plex Sans',system-ui,sans-serif;background:#fff;color:var(--ink)}
+.ms{position:relative}.ms>button{border:1px solid var(--line);border-radius:10px;padding:10px 30px 10px 12px;font:14px 'IBM Plex Sans',system-ui,sans-serif;background:#fff;color:var(--ink);cursor:pointer;text-align:left;min-width:170px;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;position:relative}.ms>button::after{content:'▾';position:absolute;right:11px;top:50%;transform:translateY(-50%);color:var(--soft)}.ms.on>button{border-color:var(--navy);font-weight:600;color:var(--navy)}.ms .pop{position:absolute;z-index:30;top:calc(100% + 4px);left:0;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(27,41,82,.18);min-width:270px;max-width:340px;padding:8px;display:none}.ms.open .pop{display:block}.ms .pop .lst{max-height:300px;overflow:auto;display:flex;flex-direction:column}.ms .pop label{display:flex;gap:8px;align-items:center;padding:6px 6px;border-radius:6px;cursor:pointer;font-size:13.5px}.ms .pop label:hover{background:#F2F4F8}.ms .pop input[type=text]{width:100%;padding:7px 10px;margin-bottom:6px}.ms .pop .acts{display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:6px;padding-top:6px}.ms .pop .acts button{background:none;border:0;color:var(--navy);font:600 12.5px 'IBM Plex Sans',sans-serif;cursor:pointer;padding:4px 6px}
 .fld label{display:block;font-size:12px;font-weight:600;margin-bottom:4px}.fld input,.fld select{width:100%}
 .picks{display:flex;flex-wrap:wrap;gap:6px;max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px}
 .pick{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 11px;font:500 12.5px 'IBM Plex Sans',system-ui,sans-serif;cursor:pointer}
@@ -133,9 +134,9 @@ body.semMenu main, body.semMenu .main{padding-left:56px}
         <div class="row"><label for="pMon" class="hide">Monitor</label><select id="pMon" title="Filtrar pelo monitor (operador) da viagem"></select><label for="pQ" class="hide">Buscar</label><input id="pQ" placeholder="Viagem, placa, cliente, gerente…" style="width:260px">
           <button class="btn gh" id="pExp">Expandir tudo</button><button class="btn gh" id="pWa">Copiar para WhatsApp</button></div></div>
       <div class="row" id="pFiltros" style="gap:8px">
-        <label for="pGer" class="hide">Gerente</label><select id="pGer" title="Filtrar por gerente"></select>
-        <label for="pNeg" class="hide">Negócio</label><select id="pNeg" title="Filtrar por negócio"></select>
-        <label for="pTempo" class="hide">Tempo</label><select id="pTempo" title="Filtrar por tempo no cliente ou data da chegada"></select>
+        <div class="ms" id="pGer" title="Filtrar por gerente (pode marcar vários)"></div>
+        <div class="ms" id="pNeg" title="Filtrar por negócio (pode marcar vários)"></div>
+        <div class="ms" id="pTempo" title="Filtrar por tempo no cliente ou data da chegada (pode marcar vários)"></div>
         <button class="btn gh hide" id="pLimpa">Limpar filtros</button></div>
       <div class="cards" id="pCards"></div>
       <button class="warn hide" id="pPend" style="cursor:pointer;text-align:left;font:inherit"></button>
@@ -417,20 +418,36 @@ function passaTempo(v, tp){ const I = v.I, e = I.espera, h0 = new Date(); h0.set
     case "a2": return e != null && e >= 2; case "aA": return e != null && e >= D.alertaH; case "a24": return e != null && e >= 24;
     case "hoje": return I.primeira != null && I.primeira >= hoje; case "ontem": return I.primeira != null && I.primeira >= hoje - 864e5 && I.primeira < hoje;
     case "7d": return I.primeira != null && I.primeira >= hoje - 6*864e5; case "sc": return !I.primeira; default: return true; } }
-function filtros(todas){
-  const sel = (id, chave, rot, opts) => { let x = S.get(chave); if (x && !opts.some(o => norm(o) === norm(x))) x = "";
-    $(id).innerHTML = `<option value="">${rot}: todos</option>` + opts.map(o => `<option ${norm(o)===norm(x)?"selected":""} value="${esc(o)}">${esc(o)} (${todas.filter(v => (chave === "dsc2.ger" ? gersDe(v) : negsDe(v)).some(y => norm(y) === norm(o))).length})</option>`).join(""); return x; };
-  const ger = sel("#pGer", "dsc2.ger", "Gerente", [...new Set(todas.flatMap(gersDe))].sort((a,b) => a.localeCompare(b)));
-  const neg = sel("#pNeg", "dsc2.neg", "Negócio", [...new Set(todas.flatMap(negsDe))].sort((a,b) => a.localeCompare(b)));
-  let tp = S.get("dsc2.tempo"); const TO = opcoesTempo(); if (!TO.some(o => o[0] === tp)) tp = "";
-  $("#pTempo").innerHTML = TO.map(([v,l]) => `<option value="${v}" ${v===tp?"selected":""}>${esc(l)}${v ? ` (${todas.filter(x => passaTempo(x, v)).length})` : ""}</option>`).join("");
-  $("#pLimpa").classList.toggle("hide", !(ger || neg || tp));
-  return todas.filter(v => (!ger || gersDe(v).some(y => norm(y) === norm(ger))) && (!neg || negsDe(v).some(y => norm(y) === norm(neg))) && passaTempo(v, tp));
+/* lista com caixinhas de marcar (vários itens); a escolha fica salva neste computador */
+let msAberto = "";
+const lerSel = k => { try { const x = JSON.parse(S.get(k) || "[]"); return Array.isArray(x) ? x : [x]; } catch(e){ return S.get(k) ? [S.get(k)] : []; } };
+function multiSel(id, chave, rot, opts, busca){   // opts = [[valor, rótulo, qtd]]
+  const el = $(id); id = el.id; const sel = lerSel(chave).filter(x => opts.some(o => norm(o[0]) === norm(x))), q = el.querySelector(".pop input[type=text]"), txt = q ? q.value : "";
+  const resumo = !sel.length ? `${rot}: todos` : sel.length === 1 ? (opts.find(o => norm(o[0]) === norm(sel[0])) || [,sel[0]])[1] : `${rot}: ${sel.length} marcados`;
+  el.classList.toggle("on", sel.length > 0); el.classList.toggle("open", msAberto === id);
+  el.innerHTML = `<button type="button" aria-haspopup="true">${esc(resumo)}</button><div class="pop">${busca ? `<input type="text" placeholder="Buscar ${rot.toLowerCase()}…" value="${esc(txt)}">` : ""}
+    <div class="lst">${opts.map(([v,l,n]) => `<label data-t="${esc(norm(l))}"><input type="checkbox" value="${esc(v)}" ${sel.some(x => norm(x) === norm(v)) ? "checked" : ""}> <span>${esc(l)}${n != null ? ` <span class="sm">(${n})</span>` : ""}</span></label>`).join("") || `<span class="sm">Nada para filtrar.</span>`}</div>
+    <div class="acts"><button type="button" data-ms="limpa">Desmarcar todos</button><button type="button" data-ms="ok">OK</button></div></div>`;
+  const filtra = () => { const t = norm(el.querySelector(".pop input[type=text]")?.value); el.querySelectorAll(".lst label").forEach(lb => lb.style.display = !t || lb.dataset.t.includes(t) ? "" : "none"); };
+  if (busca) { el.querySelector(".pop input[type=text]").oninput = filtra; filtra(); }
+  el.querySelector("button").onclick = () => { msAberto = msAberto === id ? "" : id; $$(".ms").forEach(m => m.classList.toggle("open", m.id === msAberto)); if (msAberto === id && busca) el.querySelector(".pop input[type=text]").focus(); };
+  el.querySelector(".lst").onchange = () => { S.set(chave, JSON.stringify([...el.querySelectorAll(".lst input:checked")].map(c => c.value))); renderPainel(); };
+  el.querySelector(".acts").onclick = e => { const a = e.target.closest("[data-ms]"); if (!a) return;
+    if (a.dataset.ms === "limpa") { S.set(chave, "[]"); renderPainel(); } else { msAberto = ""; el.classList.remove("open"); } };
+  return sel;
 }
-$("#pGer").onchange = () => { S.set("dsc2.ger", $("#pGer").value); renderPainel(); };
-$("#pNeg").onchange = () => { S.set("dsc2.neg", $("#pNeg").value); renderPainel(); };
-$("#pTempo").onchange = () => { S.set("dsc2.tempo", $("#pTempo").value); renderPainel(); };
-$("#pLimpa").onclick = () => { ["dsc2.ger","dsc2.neg","dsc2.tempo"].forEach(k => S.set(k, "")); renderPainel(); };
+document.addEventListener("click", e => { if (msAberto && !e.target.closest(".ms")) { msAberto = ""; $$(".ms").forEach(m => m.classList.remove("open")); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && msAberto) { msAberto = ""; $$(".ms").forEach(m => m.classList.remove("open")); } });
+function filtros(todas){
+  const tem = (lista, sel) => !sel.length || lista.some(y => sel.some(x => norm(x) === norm(y)));
+  const conta = (f, o) => todas.filter(v => f(v).some(y => norm(y) === norm(o))).length;
+  const ger = multiSel("#pGer", "dsc2.gerM", "Gerente", [...new Set(todas.flatMap(gersDe))].sort((a,b) => a.localeCompare(b)).map(o => [o, o, conta(gersDe, o)]), true);
+  const neg = multiSel("#pNeg", "dsc2.negM", "Negócio", [...new Set(todas.flatMap(negsDe))].sort((a,b) => a.localeCompare(b)).map(o => [o, o, conta(negsDe, o)]), false);
+  const tp = multiSel("#pTempo", "dsc2.tempoM", "Tempo", opcoesTempo().filter(o => o[0]).map(([v,l]) => [v, l, todas.filter(x => passaTempo(x, v)).length]), false);
+  $("#pLimpa").classList.toggle("hide", !(ger.length || neg.length || tp.length));
+  return todas.filter(v => tem(gersDe(v), ger) && tem(negsDe(v), neg) && (!tp.length || tp.some(t => passaTempo(v, t))));
+}
+$("#pLimpa").onclick = () => { ["dsc2.gerM","dsc2.negM","dsc2.tempoM"].forEach(k => S.set(k, "[]")); msAberto = ""; renderPainel(); };
 function renderPainel(){
   const t = Date.now(), hoje = new Date(); hoje.setHours(0,0,0,0);
   const mons = [...new Set(D.viagens.map(v => v.op).filter(Boolean))].sort((a,b) => a.localeCompare(b));
