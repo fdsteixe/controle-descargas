@@ -211,7 +211,9 @@ const ExcelBackend = (() => {
   async function hash(nome, pin){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(N(nome) + "|" + String(pin).trim()));
     return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,"0")).join(""); }
   function usuario(eq, cred){ const u = eq.find(x => N(x.r[0]) === N(cred && cred.nome) && S(x.r[1]) && S(x.r[1]) === (cred && cred.h));
-    if (!u) throw new Error("PIN inválido"); return {nome:S(u.r[0]), admin:NA(u.r[2]) === "ADMINISTRADOR"}; }
+    if (!u) throw new Error("PIN inválido"); return {nome:S(u.r[0]), admin:NA(u.r[2]) === "ADMINISTRADOR", visitante:NA(u.r[2]) === "VISITANTE"}; }
+  /** quem pode mexer nos dados (todos menos o visitante, que só consulta o painel) */
+  function operador(eq, cred){ const u = usuario(eq, cred); if (u.visitante) throw new Error("Visitante só pode consultar o painel"); return u; }
   function admin(eq, cred){ const u = usuario(eq, cred); if (!u.admin) throw new Error("Somente administradores podem fazer isso"); return u; }
   function statusAuto(v){ if (v.stManual) return; v.st = v.cls.some(c => c.chg && !c.sai) ? "Aguardando descarga" : "Em rota"; }
   /** acrescenta nomes que ainda não existem na 1ª coluna de um cadastro */
@@ -263,7 +265,7 @@ const ExcelBackend = (() => {
         const u = usuario(L.tEquipe, cred), cfg = cfgDe(L.tConfig), {lista:vs} = montar(L.tViagens, L.tClientes);
         const c0 = x => S(x.r[0]);
         const veic = juntar(L.tVeiculos, await baseDe(ctx, "veic"), 3), transp = juntar(L.tTransportadoras, await baseDe(ctx, "transp"), 1), ger = juntar(L.tGerentes, await baseDe(ctx, "ger"), 3);
-        return {eu:u.nome, admin:u.admin, agora:Date.now(), alertaH:cfg.alertaH, ultImp:cfg.ultImp,
+        return {eu:u.nome, admin:u.admin, visitante:u.visitante, agora:Date.now(), alertaH:cfg.alertaH, ultImp:cfg.ultImp,
           viagens: vs.filter(v => !v.fim).map(limpaV),
           listas:{status:L.tStatus.map(c0).filter(Boolean), transp:transp.map(x => x.r[0]),
             neg:L.tNegocios.map(x => [S(x.r[0]), S(x.r[1])]).filter(x => x[0]),
@@ -275,7 +277,7 @@ const ExcelBackend = (() => {
       return run(async ctx => {
         await garantir(ctx);
         const L = await ler(ctx, ["tEquipe","tViagens","tClientes","tVeiculos","tTransportadoras","tGerentes","tNegocios","tConfig"]);
-        usuario(L.tEquipe, cred);   // operador também importa a base
+        operador(L.tEquipe, cred);   // operador também importa a base
         const sup = juntar(await lerGrande(ctx, "tSupervisorGerente"), await baseDe(ctx, "sup", true), 2), it = juntar(await lerGrande(ctx, "tItens"), await baseDe(ctx, "item", true), 3);
         const hv = await lerGrande(ctx, "tHistViagens", "Viagem"), bTr = await baseDe(ctx, "transp", true), bGer = await baseDe(ctx, "ger", true);
         const mSup = mapaJ(sup, 1), mIt = mapaJ(it, 2), fin = new Set(hv.map(x => S(x.r[0])));
@@ -338,7 +340,7 @@ const ExcelBackend = (() => {
     },
     async editarViagem(cred, viagem, x){
       return run(async ctx => {
-        const L = await ler(ctx, ["tEquipe","tViagens","tClientes","tVeiculos"]); usuario(L.tEquipe, cred);
+        const L = await ler(ctx, ["tEquipe","tViagens","tClientes","tVeiculos"]); operador(L.tEquipe, cred);
         const {m} = montar(L.tViagens, L.tClientes), v = m[String(viagem)];
         if (!v || v.fim) throw new Error("Viagem não encontrada (pode ter sido finalizada). Atualize a tela.");
         if ("placa" in x) { v.pl = T(String(x.placa || "").toUpperCase(), 12); const vi = L.tVeiculos.find(r => N(r.r[0]) === N(v.pl)); v.tp = vi ? S(vi.r[1]) : ""; }
@@ -353,7 +355,7 @@ const ExcelBackend = (() => {
     },
     async registrar(cred, chave, h, obs){
       return run(async ctx => {
-        const L = await ler(ctx, ["tEquipe","tViagens","tClientes"], ["tHistViagens","tHistClientes"]), u = usuario(L.tEquipe, cred);
+        const L = await ler(ctx, ["tEquipe","tViagens","tClientes"], ["tHistViagens","tHistClientes"]), u = operador(L.tEquipe, cred);
         const {lista:vs} = montar(L.tViagens, L.tClientes);
         const v = vs.find(y => !y.fim && y.cls.some(c => c.k === chave)); if (!v) throw new Error("Cliente não encontrado (a viagem pode ter sido finalizada). Atualize a tela.");
         const c = v.cls.find(y => y.k === chave), agora = Date.now();
@@ -382,7 +384,7 @@ const ExcelBackend = (() => {
     },
     async getHistorico(cred, q){
       return run(async ctx => {
-        const L = await ler(ctx, ["tEquipe"]); usuario(L.tEquipe, cred);
+        const L = await ler(ctx, ["tEquipe"]); operador(L.tEquipe, cred);
         const hv = await lerGrande(ctx, "tHistViagens"), hc = await lerGrande(ctx, "tHistClientes");
         const {lista:vs0} = montar(hv, hc), qq = N(q);
         let vs = vs0; if (qq) vs = vs.filter(v => [v.v, v.pl, v.tr, v.cls.map(c => c.cli).join(" ")].some(x => N(x).includes(qq)));
@@ -392,7 +394,7 @@ const ExcelBackend = (() => {
     async desarquivar(cred, viagem){
       viagem = String(viagem);
       return run(async ctx => {
-        const L = await ler(ctx, ["tEquipe","tViagens"], ["tClientes"]); usuario(L.tEquipe, cred);
+        const L = await ler(ctx, ["tEquipe","tViagens"], ["tClientes"]); operador(L.tEquipe, cred);
         if (L.tViagens.some(x => S(x.r[0]) === viagem)) throw new Error("Essa viagem já está no painel");
         const hv = await lerGrande(ctx, "tHistViagens"), hc = await lerGrande(ctx, "tHistClientes");
         const {m} = montar(hv, hc), v = m[viagem]; if (!v) throw new Error("Viagem não está no histórico");
@@ -423,7 +425,7 @@ const ExcelBackend = (() => {
     async listCad(cred, t, q){
       if (!CAD[t]) throw new Error("Cadastro inválido");
       return run(async ctx => {
-        const L = await ler(ctx, ["tEquipe"]), u = usuario(L.tEquipe, cred); if (t === "eq" && !u.admin) throw new Error("Somente administradores");
+        const L = await ler(ctx, ["tEquipe"]), u = operador(L.tEquipe, cred); if (t === "eq" && !u.admin) throw new Error("Somente administradores");
         const qq = N(q), nc = SCH[CAD[t]].cols.length; let v = juntar(await lerGrande(ctx, CAD[t]), await baseDe(ctx, t), nc); const total = v.length;
         if (qq) v = v.filter(x => x.r.some(y => N(y).includes(qq)));
         const achados = v.length; v = v.slice(0, 300);
@@ -437,9 +439,9 @@ const ExcelBackend = (() => {
         sup:["Supervisor","Gerente"], item:["Cd Item","Descrição","Negócio"], eq:["Nome","PIN","Perfil"]}[t];
       const vals = nomes.map(c => T(obj[c])); if (!vals[0]) throw new Error("Preencha: " + nomes[0]);
       if (t === "veic") { vals[0] = vals[0].toUpperCase(); vals[1] = vals[1].toUpperCase(); }
-      if (t === "eq") { if (vals[2] && !["ADMINISTRADOR","OPERADOR"].includes(NA(vals[2]))) throw new Error("Perfil: Administrador ou Operador"); if (vals[1]) vals[1] = await hash(vals[0], vals[1]); }
+      if (t === "eq") { if (vals[2] && !["ADMINISTRADOR","OPERADOR","VISITANTE"].includes(NA(vals[2]))) throw new Error("Perfil: Administrador, Operador ou Visitante"); if (vals[1]) vals[1] = await hash(vals[0], vals[1]); }
       await run(async ctx => {
-        const L = await ler(ctx, ["tEquipe"]), u = usuario(L.tEquipe, cred); if (ADM.has(t) && !u.admin) throw new Error("Somente administradores");
+        const L = await ler(ctx, ["tEquipe"]), u = operador(L.tEquipe, cred); if (ADM.has(t) && !u.admin) throw new Error("Somente administradores");
         const rs = await lerGrande(ctx, n), alvo = N(chaveAnt || vals[0]), x = rs.find(r => N(r.r[0]) === alvo);
         if (!chaveAnt && x) throw new Error(nomes[0] + " já cadastrado. Use Editar.");
         if (t === "eq") { if (!vals[1] && x) { if (N(x.r[0]) !== N(vals[0])) throw new Error("Ao trocar o nome, defina um novo PIN"); vals[1] = S(x.r[1]); }
@@ -459,7 +461,7 @@ const ExcelBackend = (() => {
     async delCad(cred, t, chave){
       const n = CAD[t]; if (!n) throw new Error("Cadastro inválido");
       return run(async ctx => {
-        const L = await ler(ctx, ["tEquipe"]), u = usuario(L.tEquipe, cred); if (ADM.has(t) && !u.admin) throw new Error("Somente administradores");
+        const L = await ler(ctx, ["tEquipe"]), u = operador(L.tEquipe, cred); if (ADM.has(t) && !u.admin) throw new Error("Somente administradores");
         if (t === "eq" && N(chave) === N(u.nome)) throw new Error("Você não pode excluir o seu próprio usuário");
         const rs = await lerGrande(ctx, n), x = rs.find(r => N(r.r[0]) === N(chave));
         if (!x) { const b = (await baseDe(ctx, t)).some(r => N(r[0]) === N(chave));
@@ -475,7 +477,7 @@ const ExcelBackend = (() => {
       if (t === "veic") vals.forEach(r => { r[0] = r[0].toUpperCase(); r[1] = r[1].toUpperCase(); });
       if (!vals.length) throw new Error("Nenhuma linha válida");
       await run(async ctx => {
-        const L = await ler(ctx, ["tEquipe"]); usuario(L.tEquipe, cred);
+        const L = await ler(ctx, ["tEquipe"]); operador(L.tEquipe, cred);
         await substituir(ctx, n, vals);
         const extra = {veic:["tTransportadoras", 2], sup:["tGerentes", 1], item:["tNegocios", 2]}[t];
         if (extra) { const E = await ler(ctx, [extra[0]]); garanteQ(ctx, extra[0], E[extra[0]], E._inf[extra[0]], vals.map(r => r[extra[1]])); await ctx.sync(); }

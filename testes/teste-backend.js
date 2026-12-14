@@ -124,6 +124,15 @@ const espera = async (p, re) => { try { await p; } catch(e) { assert.match(e.mes
   await B.importarBase(op, G.ts, G.info); await B.saveCad(op, "item", {"Cd Item":"1", "Descrição":"Teste", "Negócio":"KIT"}, ""); await B.delCad(op, "item", "1");
   await espera(B.saveCad(op, "eq", {Nome:"Fulano", PIN:"1", Perfil:"Operador"}, ""), /administradores/); passo("operador importa base e mexe em itens, mas não na equipe");
   await B.saveCad(op, "transp", {Transportadora:"Nova Transp"}, ""); passo("operador cadastra transportadora");
+  await B.saveCad(cred, "eq", {Nome:"Visitante", PIN:"1111", Perfil:"Visitante"}, "");
+  const vi = {nome:"Visitante", h: await B.hash("Visitante", "1111")}, Dvi = await B.getData(vi);
+  assert.strictEqual(Dvi.visitante, true); assert.strictEqual(Dvi.admin, false); assert.ok(Dvi.viagens.length > 0);
+  const kv = Dvi.viagens[0].cls[0].k;
+  for (const p of [B.registrar(vi, kv, {chegada: Date.now() - 36e5}, ""), B.editarViagem(vi, Dvi.viagens[0].v, {placa:"X", transp:"", status:"", negs:[], gers:[]}),
+    B.importarBase(vi, G.ts, G.info), B.getHistorico(vi, ""), B.listCad(vi, "veic", ""), B.saveCad(vi, "transp", {Transportadora:"Y"}, ""), B.delCad(vi, "transp", "Nova Transp")])
+    await espera(p, /Visitante só pode consultar/);
+  assert.strictEqual((await B.getData(cred)).visitante, false);
+  await espera(B.saveCad(cred, "eq", {Nome:"Z", PIN:"1", Perfil:"Chefe"}, ""), /Visitante/); passo("visitante vê o painel, mas não lança, não edita, não importa nem mexe em cadastros");
   await B.delCad(cred, "transp", "Nova Transp"); passo("excluir cadastro");
   await espera(B.delCad(cred, "eq", "Felipe"), /próprio/); passo("não exclui o próprio usuário");
   await B.saveConfig(cred, {alertaH: 6}); D = await B.getData(cred); assert.strictEqual(D.alertaH, 6); passo("parâmetro de alerta salvo");

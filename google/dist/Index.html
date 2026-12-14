@@ -97,6 +97,7 @@ input,select{border:1px solid var(--line);border-radius:10px;padding:10px 12px;f
 #tgMenu:hover{background:var(--lime);color:var(--navy)}
 nav.side{padding-top:52px}
 body.semMenu nav.side{display:none}
+body.visit [data-reg],body.visit [data-ed]{display:none!important}
 body.semMenu main, body.semMenu .main{padding-left:56px}
 @media(max-width:760px){#tgMenu{display:none}nav.side{padding-top:10px}body.semMenu nav.side{display:flex}body.semMenu main,body.semMenu .main{padding-left:12px}}
 </style>
@@ -123,7 +124,7 @@ body.semMenu main, body.semMenu .main{padding-left:56px}
       <div class="fld"><label for="lNome">Seu nome</label><select id="lNome"><option>Carregando…</option></select><input id="lNovo" class="hide" maxlength="60" style="width:100%"></div>
       <div class="fld"><label for="lPin">PIN</label><input id="lPin" type="password" inputmode="numeric"></div>
       <button class="btn pri" id="lOk">Entrar</button>
-      <p class="sm hide" id="demoHint">Demonstração: Felipe = administrador; outro nome = operador; qualquer PIN.</p>
+      <p class="sm hide" id="demoHint">Demonstração: Felipe = administrador; Visitante = só consulta; outro nome = operador; qualquer PIN.</p>
     </div></section>
 
     <!-- PAINEL -->
@@ -131,6 +132,11 @@ body.semMenu main, body.semMenu .main{padding-left:56px}
       <div class="hd"><div><h1>Viagens em andamento</h1><p class="lead" id="pLead"></p></div>
         <div class="row"><label for="pMon" class="hide">Monitor</label><select id="pMon" title="Filtrar pelo monitor (operador) da viagem"></select><label for="pQ" class="hide">Buscar</label><input id="pQ" placeholder="Viagem, placa, cliente, gerente…" style="width:260px">
           <button class="btn gh" id="pExp">Expandir tudo</button><button class="btn gh" id="pWa">Copiar para WhatsApp</button></div></div>
+      <div class="row" id="pFiltros" style="gap:8px">
+        <label for="pGer" class="hide">Gerente</label><select id="pGer" title="Filtrar por gerente"></select>
+        <label for="pNeg" class="hide">Negócio</label><select id="pNeg" title="Filtrar por negócio"></select>
+        <label for="pTempo" class="hide">Tempo</label><select id="pTempo" title="Filtrar por tempo no cliente ou data da chegada"></select>
+        <button class="btn gh hide" id="pLimpa">Limpar filtros</button></div>
       <div class="cards" id="pCards"></div>
       <button class="warn hide" id="pPend" style="cursor:pointer;text-align:left;font:inherit"></button>
       <div class="row" id="pFil"></div>
@@ -355,9 +361,11 @@ const stTag = s => `<span class="tag ${STC[norm(s)] || "tc"}">${esc(s || "–")}
 async function load(silent){
   try { if (!cred) return lock();
     D = await api("getData", cred);
-    $("#meNome").textContent = D.eu; $("#mePerfil").textContent = D.admin ? "· administrador" : "· operador";
+    $("#meNome").textContent = D.eu; $("#mePerfil").textContent = D.admin ? "· administrador" : D.visitante ? "· visitante" : "· operador";
+    document.body.classList.toggle("visit", !!D.visitante); $$("#nav button[data-v], #nav .sep").forEach(b => b.classList.toggle("hide", !!D.visitante && b.dataset.v !== "painel"));
+    if (D.visitante && view !== "painel" && view !== "lock") show("painel");
     $("#nav").classList.remove("hide"); $("#tgMenu").classList.remove("hide"); $$(".adm").forEach(e => e.classList.toggle("hide", !D.admin));
-    if ($("#v-lock").classList.contains("on")) show(S.get("dsc2.view") || "painel");
+    if ($("#v-lock").classList.contains("on")) show(D.visitante ? "painel" : S.get("dsc2.view") || "painel");
     render();
   } catch(e){ if (/PIN/.test(msg(e))) { const t = !!cred; cred = null; S.set("dsc2.cred",""); lock(); if (t) toast("Nome ou PIN inválido", true); }
     else if (!silent) toast("Erro ao carregar: " + msg(e), true); }
@@ -400,17 +408,41 @@ function pend(v){ const p = [];
 const negsTxt = v => v.negs.length ? v.negs.join(" / ") : "–", gersTxt = v => v.gers.length ? v.gers.join(" / ") : "–";
 
 /* ============================ PAINEL ============================ */
+/* filtros por gerente, negócio e tempo (ficam salvos neste computador) */
+const gersDe = v => [...new Set(v.gers.concat(v.cls.map(c => c.ger)).filter(Boolean))], negsDe = v => [...new Set(v.negs.concat(v.cls.map(c => c.neg)).filter(Boolean))];
+function opcoesTempo(){ return [["", "Tempo: todos"], ["a2", "Aguardando há 2h ou mais"], ["aA", `Aguardando acima de ${D.alertaH}h`], ["a24", "Com diária (24h ou mais)"],
+  ["hoje", "1ª chegada hoje"], ["ontem", "1ª chegada ontem"], ["7d", "1ª chegada nos últimos 7 dias"], ["sc", "Ainda não chegou"]]; }
+function passaTempo(v, tp){ const I = v.I, e = I.espera, h0 = new Date(); h0.setHours(0,0,0,0); const hoje = h0.getTime();
+  switch (tp) {
+    case "a2": return e != null && e >= 2; case "aA": return e != null && e >= D.alertaH; case "a24": return e != null && e >= 24;
+    case "hoje": return I.primeira != null && I.primeira >= hoje; case "ontem": return I.primeira != null && I.primeira >= hoje - 864e5 && I.primeira < hoje;
+    case "7d": return I.primeira != null && I.primeira >= hoje - 6*864e5; case "sc": return !I.primeira; default: return true; } }
+function filtros(todas){
+  const sel = (id, chave, rot, opts) => { let x = S.get(chave); if (x && !opts.some(o => norm(o) === norm(x))) x = "";
+    $(id).innerHTML = `<option value="">${rot}: todos</option>` + opts.map(o => `<option ${norm(o)===norm(x)?"selected":""} value="${esc(o)}">${esc(o)} (${todas.filter(v => (chave === "dsc2.ger" ? gersDe(v) : negsDe(v)).some(y => norm(y) === norm(o))).length})</option>`).join(""); return x; };
+  const ger = sel("#pGer", "dsc2.ger", "Gerente", [...new Set(todas.flatMap(gersDe))].sort((a,b) => a.localeCompare(b)));
+  const neg = sel("#pNeg", "dsc2.neg", "Negócio", [...new Set(todas.flatMap(negsDe))].sort((a,b) => a.localeCompare(b)));
+  let tp = S.get("dsc2.tempo"); const TO = opcoesTempo(); if (!TO.some(o => o[0] === tp)) tp = "";
+  $("#pTempo").innerHTML = TO.map(([v,l]) => `<option value="${v}" ${v===tp?"selected":""}>${esc(l)}${v ? ` (${todas.filter(x => passaTempo(x, v)).length})` : ""}</option>`).join("");
+  $("#pLimpa").classList.toggle("hide", !(ger || neg || tp));
+  return todas.filter(v => (!ger || gersDe(v).some(y => norm(y) === norm(ger))) && (!neg || negsDe(v).some(y => norm(y) === norm(neg))) && passaTempo(v, tp));
+}
+$("#pGer").onchange = () => { S.set("dsc2.ger", $("#pGer").value); renderPainel(); };
+$("#pNeg").onchange = () => { S.set("dsc2.neg", $("#pNeg").value); renderPainel(); };
+$("#pTempo").onchange = () => { S.set("dsc2.tempo", $("#pTempo").value); renderPainel(); };
+$("#pLimpa").onclick = () => { ["dsc2.ger","dsc2.neg","dsc2.tempo"].forEach(k => S.set(k, "")); renderPainel(); };
 function renderPainel(){
   const t = Date.now(), hoje = new Date(); hoje.setHours(0,0,0,0);
   const mons = [...new Set(D.viagens.map(v => v.op).filter(Boolean))].sort((a,b) => a.localeCompare(b));
   let mon = S.get("dsc2.mon"); if (mon && mon !== "__sem" && !mons.some(m => norm(m) === norm(mon))) mon = "";
   $("#pMon").innerHTML = `<option value="">Monitor: todos</option>` + mons.map(m => `<option ${norm(m)===norm(mon)?"selected":""} value="${esc(m)}">${esc(m)} (${D.viagens.filter(v => norm(v.op) === norm(m)).length})</option>`).join("")
     + (D.viagens.some(v => !v.op) ? `<option value="__sem" ${mon==="__sem"?"selected":""}>Sem monitor</option>` : "");
-  const vs = D.viagens.filter(v => !mon || (mon === "__sem" ? !v.op : norm(v.op) === norm(mon))).map(v => ({...v, I: info(v)}));
+  const todas = D.viagens.filter(v => !mon || (mon === "__sem" ? !v.op : norm(v.op) === norm(mon))).map(v => ({...v, I: info(v)}));
+  const vs = filtros(todas);
   const agCli = vs.filter(v => v.I.ag.length).length, esperas = vs.filter(v => v.I.ag.length).map(v => v.I.espera), npend = vs.filter(v => v.I.pend.length).length;
   $("#pPend").classList.toggle("hide", !npend);
-  $("#pPend").innerHTML = `<b>⚠ ${npend} viage${npend>1?"ns":"m"} com pendência de placa ou transportadora</b><span>${["Sem placa","Placa sem cadastro","Sem transportadora","Transportadora sem cadastro"].map(k => [k, vs.filter(v => v.I.pend.includes(k)).length]).filter(x => x[1]).map(x => x[0] + ": " + x[1]).join(" · ")} — toque aqui para ver só essas e completar no ✎.</span>`;
-  $("#pLead").textContent = (S.get("dsc2.mon") ? `Monitor: ${S.get("dsc2.mon") === "__sem" ? "sem monitor" : S.get("dsc2.mon")} · ` : "") + `Atualizado às ${new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})} · atualiza a cada minuto` + (D.ultImp ? ` · base Ravex importada ${fmt(D.ultImp)}` : "");
+  $("#pPend").innerHTML = `<b>⚠ ${npend} viage${npend>1?"ns":"m"} com pendência de placa ou transportadora</b><span>${["Sem placa","Placa sem cadastro","Sem transportadora","Transportadora sem cadastro"].map(k => [k, vs.filter(v => v.I.pend.includes(k)).length]).filter(x => x[1]).map(x => x[0] + ": " + x[1]).join(" · ")} — toque aqui para ver só essas${D.visitante ? "" : " e completar no ✎"}.</span>`;
+  $("#pLead").textContent = (vs.length < todas.length ? `Mostrando ${vs.length} de ${todas.length} viagens (filtros ativos) · ` : "") + (S.get("dsc2.mon") ? `Monitor: ${S.get("dsc2.mon") === "__sem" ? "sem monitor" : S.get("dsc2.mon")} · ` : "") + `Atualizado às ${new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})} · atualiza a cada minuto` + (D.ultImp ? ` · base Ravex importada ${fmt(D.ultImp)}` : "");
   const k = [["Viagens em andamento", vs.length, "#1B2952", "#1B2952"], ["Aguardando descarga", agCli, "#E8A33D", "#8A5A06"],
     [`Acima de ${D.alertaH}h no cliente`, esperas.filter(h => h >= D.alertaH).length, "#E8A33D", "#8A5A06"], ["Com diária (24h+)", esperas.filter(h => h >= 24).length, "#D6473F", "#B4362F"],
     ["Pendência de cadastro", npend, "#D6473F", "#B4362F"]];
@@ -710,7 +742,7 @@ const CAD = {
   status: {rot:"Status", desc:"Opções do campo Status da viagem.", cols:["Status"]},
   sup:    {rot:"Supervisor → gerente", desc:"Vem da aba ESTRUTURA COMERCIAL (NM_SUPERVISOR → NM_TATICO). Aqui você complementa ou corrige.", cols:["Supervisor","Gerente"], imp:{Supervisor:["NM_SUPERVISOR","Supervisor"], Gerente:["NM_TATICO","Gerente"]}},
   item:   {rot:"Itens → negócio", desc:"Vem da aba BASE ITENS (Cd Item → NEGOCIO AGRUP). Aqui você complementa itens novos ou corrige o negócio.", cols:["Cd Item","Descrição","Negócio"], imp:{"Cd Item":["Cd Item","Código item"], "Descrição":["Nm Item","Descrição"], "Negócio":["NEGOCIO AGRUP","Negócio"]}},
-  eq:     {rot:"Equipe", desc:"Quem entra no app. Administrador cadastra a equipe e muda o alerta; operador importa a base, lança horários, edita viagens e mexe nos demais cadastros.", cols:["Nome","PIN","Perfil"], adm:1}
+  eq:     {rot:"Equipe", desc:"Quem entra no app. Administrador cadastra a equipe e muda o alerta; operador importa a base, lança horários, edita viagens e mexe nos demais cadastros; visitante só consulta o painel (com filtros), sem alterar nada.", cols:["Nome","PIN","Perfil"], adm:1}
 };
 let cadEdit = null, cadRows = [], cadT = null;
 function renderCad(){ if (!D) return; if (CAD[cadTipo].adm && !D.admin) cadTipo = "veic";
@@ -727,7 +759,7 @@ function formCad(){ const d = CAD[cadTipo], v = cadEdit ? Object.fromEntries(d.c
   const dl = {Transportadora: D.listas.transp, Gerente: D.listas.ger.map(x => x[0]), Negócio: D.listas.neg.map(x => x[0]), Diretor: [...new Set(D.listas.ger.map(x => x[1]).filter(Boolean))], "Diretor fixo": [...new Set(D.listas.ger.map(x => x[1]).filter(Boolean))]};
   if (cadTipo === "transp" || cadTipo === "ger" && false) delete dl.Transportadora;
   $("#kForm").innerHTML = `<h3 style="margin:0;font:600 19px Oswald,'Arial Narrow',sans-serif;color:#1B2952">${cadEdit ? "Editar" : "Novo"}: ${d.rot.toLowerCase()}</h3>
-    ${d.cols.map((c,i) => c === "Perfil" ? `<div class="fld"><label for="f${i}">${c}</label><select id="f${i}">${["Operador","Administrador"].map(o => `<option ${v[c]===o?"selected":""}>${o}</option>`).join("")}</select></div>`
+    ${d.cols.map((c,i) => c === "Perfil" ? `<div class="fld"><label for="f${i}">${c}</label><select id="f${i}">${["Operador","Administrador","Visitante"].map(o => `<option ${v[c]===o?"selected":""}>${o}</option>`).join("")}</select></div>`
       : `<div class="fld"><label for="f${i}">${c}</label><input id="f${i}" ${dl[c] && !(i===0) ? `list="dlf${i}"` : ""} value="${esc(c==="PIN" ? "" : v[c] ?? "")}" ${c==="PIN" ? `type="password" inputmode="numeric" placeholder="${cadEdit ? "Em branco = mantém" : "PIN de acesso"}"` : ""}>${dl[c] && i ? `<datalist id="dlf${i}">${dl[c].map(o => `<option value="${esc(o)}">`).join("")}</datalist>` : ""}</div>`).join("")}
     <div class="row"><button class="btn pri" id="kSalvar" style="flex:1">Salvar</button>${cadEdit ? `<button class="btn gh" id="kNovo">Cancelar</button>` : ""}</div>`;
   $("#kSalvar").onclick = salvarCad; const n = $("#kNovo"); if (n) n.onclick = () => { cadEdit = null; formCad(); }; }
@@ -795,8 +827,8 @@ const Demo = (() => {
   const cads = {veic:listas.veic, transp:trs.map(t => [t]), ger:gers, neg:listas.neg, status:listas.status.map(x => [x]), sup:[["Leandro Carvalho","Jhone Costa"]], item:[["630867","KIT FESTA","LINHA FESTA"]], eq:[["Felipe","••••","Administrador"],["Alessandra B.","••••","Operador"]]};
   const w = v => new Promise(r => setTimeout(() => r(JSON.parse(JSON.stringify(v))), 120));
   return {
-    getEquipe: () => w(["Felipe","Alessandra B."]),
-    getData: c => c && c.h ? w({eu:c.nome, admin:c.nome === "Felipe", agora:Date.now(), viagens:vs, alertaH:4, ultImp:now, listas}) : Promise.reject(new Error("PIN inválido")),
+    getEquipe: () => w(["Felipe","Alessandra B.","Visitante"]),
+    getData: c => c && c.h ? w({eu:c.nome, admin:c.nome === "Felipe", visitante:c.nome === "Visitante", agora:Date.now(), viagens:vs, alertaH:4, ultImp:now, listas}) : Promise.reject(new Error("PIN inválido")),
     registrar(c, k, h, obs){ const v = vs.find(x => x.cls.some(y => y.k === k)), cl = v.cls.find(y => y.k === k);
       const chg = "chegada" in h ? (h.chegada || null) : cl.chg, sai = "saida" in h ? (h.saida || null) : cl.sai;
       if (sai && !chg) return Promise.reject(new Error("Registre a chegada antes da saída")); if (sai && sai < chg) return Promise.reject(new Error("Saída antes da chegada"));
