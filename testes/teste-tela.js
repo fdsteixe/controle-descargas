@@ -66,6 +66,14 @@ const srv = http.createServer((q, r) => { const f = path.join(raiz, decodeURICom
   // tela larga
   await pg.setViewportSize({width:1400, height:900}); await pg.click('#nav button[data-v="painel"]'); await pg.waitForTimeout(400);
   await pg.screenshot({path:out + "/12-painel-largo.png"});
+  // imagem do painel para WhatsApp: mais uma chegada (5h atrás) para ter cores diferentes
+  const outra = await pg.$$eval("#pBody tr.trip [data-reg=chg]", xs => xs.length ? xs[0].dataset.k : null);
+  if (outra) { await pg.click(`#pBody [data-reg="chg"][data-k="${outra}"]`); await pg.waitForSelector("#mReg.open");
+    await pg.evaluate(() => { const d = new Date(Date.now() - 5*36e5); document.querySelector("#rChg").value = new Date(d - d.getTimezoneOffset()*6e4).toISOString().slice(0,16); });
+    await pg.click("#rOk"); await pg.waitForFunction(() => /Chegada registrada/.test(document.querySelector("#toast").textContent)); await pg.waitForTimeout(400); }
+  await pg.click('#pFil [data-fil=""]'); await pg.waitForTimeout(200);
+  await pg.click("#pWa"); await pg.waitForSelector("#mImg.open", {timeout:30000}); console.log("imagem do painel:", await pg.textContent("#iT"));
+  const srcP = await pg.getAttribute("#iImg", "src"); fs.writeFileSync(out + "/13-imagem-painel.png", Buffer.from(srcP.split(",")[1], "base64")); await pg.click("#iNo");
   console.log("erros no console:", erros.length ? erros : "nenhum");
   await b.close(); srv.close();
 })().catch(e => { console.error("FALHOU", e); process.exit(1); });

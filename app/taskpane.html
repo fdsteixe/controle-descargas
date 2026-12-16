@@ -386,6 +386,7 @@ function filtros(todas){
   return todas.filter(v => tem(gersDe(v), ger) && tem(negsDe(v), neg) && (!tp.length || tp.some(t => passaTempo(v, t))));
 }
 $("#pLimpa").onclick = () => { ["dsc2.gerM","dsc2.negM","dsc2.tempoM"].forEach(k => S.set(k, "[]")); msAberto = ""; renderPainel(); };
+let ultPainel = {l:[], filtrado:false};
 function renderPainel(){
   const t = Date.now(), hoje = new Date(); hoje.setHours(0,0,0,0);
   const mons = [...new Set(D.viagens.map(v => v.op).filter(Boolean))].sort((a,b) => a.localeCompare(b));
@@ -411,6 +412,7 @@ function renderPainel(){
   let l = vs.filter(v => !fil || (fil === "__ag" ? v.I.ag.length : fil === "__sc" ? !v.I.primeira : fil === "__pd" ? v.I.pend.length : v.st === fil))
     .filter(v => !q || norm([v.v, v.pl, v.tr, v.op, v.st, negsTxt(v), gersTxt(v), v.cls.map(c => c.cli).join(" ")].join(" ")).includes(q));
   l.sort((a,b) => (b.I.espera ?? -1) - (a.I.espera ?? -1) || (b.I.rota ?? -1) - (a.I.rota ?? -1) || (a.ini || 9e15) - (b.ini || 9e15));
+  ultPainel = {l, filtrado: l.length < todas.length || !!mon};
   const estreito = window.innerWidth < 760, vazio = `Nenhuma viagem ${fil||q ? "com esse filtro" : "em andamento"}.`;
   $("#pTab").classList.toggle("hide", estreito); $("#pList").classList.toggle("hide", !estreito); $("#pExp").classList.toggle("hide", estreito);
   if (estreito) { $("#pList").innerHTML = l.length ? l.map(v => cardViagem(v, t)).join("") : `<div class="box empty">${vazio}</div>`; $("#pBody").innerHTML = ""; }
@@ -496,11 +498,7 @@ $("#pQ").oninput = renderPainel;
 $("#pMon").onchange = () => { S.set("dsc2.mon", $("#pMon").value); renderPainel(); };
 $("#pExp").onclick = () => { const todas = D.viagens.filter(v => v.cls.length > 1).map(v => v.v);
   if (todas.every(v => abertas.has(v))) { abertas.clear(); $("#pExp").textContent = "Expandir tudo"; } else { todas.forEach(v => abertas.add(v)); $("#pExp").textContent = "Recolher tudo"; } renderPainel(); };
-$("#pWa").onclick = () => { const t = Date.now(), ag = [];
-  D.viagens.forEach(v => v.cls.filter(c => c.chg && !c.sai).sort((a,b) => a.chg - b.chg).slice(0,1).forEach(c => ag.push({v, c, h:(t - c.chg)/36e5}))); ag.sort((a,b) => b.h - a.h);
-  let s = `🚚 *AGUARDANDO DESCARGA — ${fmt(t)}*\nTotal: *${ag.length}* veículo(s)\n\n`;
-  ag.forEach(x => s += `${x.h>=24?"🔴":x.h>=D.alertaH?"🟡":"🟢"} ${x.c.cli} — ${x.v.pl} (viagem ${x.v.v}) — ${gersTxt(x.v)} — *${dur(x.h)}* desde ${fmt(x.c.chg)}\n`);
-  copiar(s + `\n🟢 até ${D.alertaH}h · 🟡 acima de ${D.alertaH}h · 🔴 24h ou mais`); };
+$("#pWa").onclick = () => abrirImagem("painel");
 
 /* ============================ chegada / saída ============================ */
 let reg = null;
@@ -631,22 +629,41 @@ $("#rWa").onclick = () => { const R = resumoDados(); let t = `📊 *PENDENTES DE
 
 /* ---- imagem do resumo (para colar no WhatsApp) ---- */
 let imgBlob = null, h2c = null;
-async function gerarImagem(){
-  if (!h2c) h2c = carregaJs("lib/html2canvas.min.js").catch(e => { h2c = null; throw new Error("Não consegui carregar o gerador de imagem"); });
-  await h2c; const R = resumoDados(), cap = $("#capRes");
-  cap.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:12px"><div><div style="font:600 26px Oswald,'Arial Narrow',sans-serif;color:#1B2952">PENDENTES DE DESCARGA</div>
-    <div style="font-size:13px;color:#5B6472">${fmt(Date.now())} · ${R.nv} veículo(s) aguardando · cada veículo conta 1 vez (negócio e gerente de maior peso da carga)</div></div>
-    <div style="display:flex;gap:3px;align-items:flex-end;height:30px"><span style="width:4px;height:60%;background:#7CC242;border-radius:3px"></span><span style="width:4px;height:100%;background:#29ABE2;border-radius:3px"></span><span style="width:4px;height:75%;background:#1B2952;border-radius:3px"></span></div></div>`
+const cabImg = (tit, sub) => `<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:12px"><div><div style="font:600 26px Oswald,'Arial Narrow',sans-serif;color:#1B2952">${tit}</div>
+    <div style="font-size:13px;color:#5B6472">${sub}</div></div>
+    <div style="display:flex;gap:3px;align-items:flex-end;height:30px"><span style="width:4px;height:60%;background:#7CC242;border-radius:3px"></span><span style="width:4px;height:100%;background:#29ABE2;border-radius:3px"></span><span style="width:4px;height:75%;background:#1B2952;border-radius:3px"></span></div></div>`;
+/* veículos aguardando no cliente, com os mesmos filtros que estão na tela do painel; 1 linha por veículo */
+function htmlPainelImg(){ const t = Date.now();
+  const ls = ultPainel.l.filter(v => v.I.ag.length).sort((a,b) => b.I.espera - a.I.espera);
+  const nd = h => Math.floor(h/24), cor = h => h >= 24 ? "#C00000" : h >= D.alertaH ? "#B26B00" : "#107C41";
+  const sub = `${fmt(t)} · ${ls.length} veículo(s) aguardando descarga${ultPainel.filtrado ? " · com os filtros do painel" : ""} · mais antigo primeiro`;
+  if (!ls.length) return cabImg("VEÍCULOS AGUARDANDO DESCARGA", sub) + `<div class="box empty">Nenhum veículo aguardando descarga agora 👍</div>`;
+  const nAm = ls.filter(v => v.I.espera >= D.alertaH && v.I.espera < 24).length, nVm = ls.filter(v => v.I.espera >= 24).length;
+  return cabImg("VEÍCULOS AGUARDANDO DESCARGA", sub)
+    + `<div class="box scroll"><table class="rt" style="min-width:1100px"><caption>${ls.length} veículo(s) · ${nAm} acima de ${D.alertaH}h · ${nVm} em diária (24h+)</caption><thead><tr><th>#</th><th style="text-align:left">VIAGEM</th><th style="text-align:left">PLACA</th><th style="text-align:left">TRANSPORTADORA</th><th style="text-align:left">CLIENTE</th><th style="text-align:left">NEGÓCIO</th><th style="text-align:left">GERENTE</th><th>CHEGADA</th><th>TEMPO NO CLIENTE</th><th>DIÁRIAS</th></tr></thead><tbody>`
+    + ls.map((v, i) => { const c = v.I.atual, h = v.I.espera;
+      return `<tr><td>${i+1}</td><td class="l" style="white-space:nowrap">${esc(v.v)}</td><td class="l" style="white-space:nowrap">${esc(v.pl || "–")}</td><td class="l">${esc(v.tr || "–")}</td><td class="l">${esc(c.cli)}</td><td class="l">${esc(v.negs[0] || c.neg || "–")}</td><td class="l">${esc(v.gers[0] || c.ger || "–")}</td><td style="white-space:nowrap">${fmt(c.chg)}</td><td style="white-space:nowrap;color:${cor(h)}">${dur(h)}</td><td class="${nd(h) ? "hot" : ""}">${nd(h) || ""}</td></tr>`; }).join("")
+    + `</tbody></table></div><div style="font-size:12px;color:#5B6472;margin-top:8px">Tempo desde a chegada no cliente · verde até ${D.alertaH}h · laranja acima de ${D.alertaH}h · vermelho 24h ou mais · diária = cada 24 horas completas</div>`;
+}
+function htmlResumoImg(){ const R = resumoDados();
+  return cabImg("PENDENTES DE DESCARGA", `${fmt(Date.now())} · ${R.nv} veículo(s) aguardando · cada veículo conta 1 vez (negócio e gerente de maior peso da carga)`)
     + (R.ag.length ? tabelaRes("TOTAL POR NEGÓCIO", null, R.neg, R.tot) + tabelaRes("POR DIRETOR", "DIRETOR", R.dir) + tabelaRes("POR GERENTE", "GERENTE", R.ger) : `<div class="box empty">Nenhum veículo aguardando descarga agora 👍</div>`);
+}
+async function gerarImagem(tipo){
+  if (!h2c) h2c = carregaJs("lib/html2canvas.min.js").catch(e => { h2c = null; throw new Error("Não consegui carregar o gerador de imagem"); });
+  await h2c; const cap = $("#capRes");
+  cap.style.width = tipo === "painel" ? "1280px" : "940px";
+  cap.innerHTML = tipo === "painel" ? htmlPainelImg() : htmlResumoImg();
   cap.querySelectorAll(".scroll").forEach(e => e.style.overflow = "visible");
   const cv = await html2canvas(cap, {scale:2, backgroundColor:"#EEF1F4", logging:false});
   imgBlob = await new Promise(ok => cv.toBlob(ok, "image/png")); cap.innerHTML = "";
   return cv.toDataURL("image/png");
 }
-async function abrirImagem(lembrete){
-  try { $("#iT").textContent = lembrete ? "⏰ Hora de enviar o Resumo no WhatsApp" : "Imagem do Resumo"; $("#iImg").src = await gerarImagem(); $("#mImg").classList.add("open"); }
+async function abrirImagem(tipo, lembrete){
+  try { $("#iT").textContent = lembrete ? "⏰ Hora de enviar o Resumo no WhatsApp" : tipo === "painel" ? "Imagem do Painel" : "Imagem do Resumo";
+    $("#iImg").src = await gerarImagem(tipo); $("#mImg").classList.add("open"); }
   catch(e){ toast(msg(e), true); } }
-$("#rImg").onclick = () => abrirImagem(false);
+$("#rImg").onclick = () => abrirImagem("resumo", false);
 $("#iNo").onclick = () => $("#mImg").classList.remove("open");
 $("#iCop").onclick = async () => { try { await navigator.clipboard.write([new ClipboardItem({"image/png": imgBlob})]); toast("Imagem copiada — cole no WhatsApp (Ctrl+V)"); }
   catch(e){ toast("O Excel não deixou copiar direto: clique com o botão direito na imagem → Copiar imagem", true); } };
@@ -659,7 +676,7 @@ $("#rLemb").onchange = () => { S.set("dsc2.lemb", $("#rLemb").checked ? "1" : ""
 $("#rLembH").onchange = () => { S.set("dsc2.lembH", $("#rLembH").value); S.set("dsc2.lembH", String(lembH())); S.set("dsc2.lembUlt", String(Date.now())); mostraLemb(); };
 mostraLemb();
 setInterval(() => { if (S.get("dsc2.lemb") !== "1" || !D || $(".modal.open")) return;
-  const sl = slotLemb(Date.now()); if (Number(S.get("dsc2.lembUlt") || 0) < sl) { S.set("dsc2.lembUlt", String(Date.now())); mostraLemb(); abrirImagem(true); } }, 30000);
+  const sl = slotLemb(Date.now()); if (Number(S.get("dsc2.lembUlt") || 0) < sl) { S.set("dsc2.lembUlt", String(Date.now())); mostraLemb(); abrirImagem("resumo", true); } }, 30000);
 
 /* ============================ IMPORTAR ============================ */
 const MAPA = Logica.MAPA;
