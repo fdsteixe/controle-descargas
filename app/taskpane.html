@@ -133,7 +133,7 @@ body.semMenu main, body.semMenu .main{padding-left:56px}
     <section class="view" id="v-painel">
       <div class="hd"><div><h1>Viagens em andamento</h1><p class="lead" id="pLead"></p></div>
         <div class="row"><label for="pMon" class="hide">Monitor</label><select id="pMon" title="Filtrar pelo monitor (operador) da viagem"></select><label for="pQ" class="hide">Buscar</label><input id="pQ" placeholder="Viagem, placa, cliente, gerente…" style="width:260px">
-          <button class="btn gh" id="pExp">Expandir tudo</button><button class="btn gh" id="pWa">Copiar para WhatsApp</button></div></div>
+          <button class="btn gh" id="pExp">Expandir tudo</button><button class="btn pri" id="pWa">Imagem para WhatsApp</button><button class="btn gh" id="pTxt">Copiar como texto</button></div></div>
       <div class="row" id="pFiltros" style="gap:8px">
         <div class="ms" id="pGer" title="Filtrar por gerente (pode marcar vários)"></div>
         <div class="ms" id="pNeg" title="Filtrar por negócio (pode marcar vários)"></div>
@@ -499,6 +499,10 @@ $("#pMon").onchange = () => { S.set("dsc2.mon", $("#pMon").value); renderPainel(
 $("#pExp").onclick = () => { const todas = D.viagens.filter(v => v.cls.length > 1).map(v => v.v);
   if (todas.every(v => abertas.has(v))) { abertas.clear(); $("#pExp").textContent = "Expandir tudo"; } else { todas.forEach(v => abertas.add(v)); $("#pExp").textContent = "Recolher tudo"; } renderPainel(); };
 $("#pWa").onclick = () => abrirImagem("painel");
+$("#pTxt").onclick = () => { const t = Date.now(), ag = ultPainel.l.filter(v => v.I.ag.length).map(v => ({v, c:v.I.atual, h:v.I.espera})).sort((a,b) => b.h - a.h);
+  let s = `🚚 *AGUARDANDO DESCARGA — ${fmt(t)}*\nTotal: *${ag.length}* veículo(s)\n\n`;
+  ag.forEach(x => s += `${x.h>=24?"🔴":x.h>=D.alertaH?"🟡":"🟢"} ${x.c.cli} — ${x.v.pl} (viagem ${x.v.v}) — ${gersTxt(x.v)} — *${dur(x.h)}* desde ${fmt(x.c.chg)}\n`);
+  copiar(s + `\n🟢 até ${D.alertaH}h · 🟡 acima de ${D.alertaH}h · 🔴 24h ou mais`); };
 
 /* ============================ chegada / saída ============================ */
 let reg = null;

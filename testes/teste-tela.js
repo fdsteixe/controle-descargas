@@ -72,6 +72,7 @@ const srv = http.createServer((q, r) => { const f = path.join(raiz, decodeURICom
     await pg.evaluate(() => { const d = new Date(Date.now() - 5*36e5); document.querySelector("#rChg").value = new Date(d - d.getTimezoneOffset()*6e4).toISOString().slice(0,16); });
     await pg.click("#rOk"); await pg.waitForFunction(() => /Chegada registrada/.test(document.querySelector("#toast").textContent)); await pg.waitForTimeout(400); }
   await pg.click('#pFil [data-fil=""]'); await pg.waitForTimeout(200);
+  await pg.click("#pTxt"); await pg.waitForTimeout(300); console.log("texto do painel:", await pg.textContent("#toast"));
   await pg.click("#pWa"); await pg.waitForSelector("#mImg.open", {timeout:30000}); console.log("imagem do painel:", await pg.textContent("#iT"));
   const srcP = await pg.getAttribute("#iImg", "src"); fs.writeFileSync(out + "/13-imagem-painel.png", Buffer.from(srcP.split(",")[1], "base64")); await pg.click("#iNo");
   console.log("erros no console:", erros.length ? erros : "nenhum");
