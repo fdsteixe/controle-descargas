@@ -14,6 +14,9 @@ function main(workbook: ExcelScript.Workbook, dados: string): string {
   if (!ws || !t) { const m = montar(workbook); ws = m.ws; t = m.t; }
 
   // troca as linhas (mais antigo no cliente primeiro)
+  // com filtro ligado o Excel não deixa apagar linhas da tabela: limpa os filtros antes
+  workbook.getSlicers().forEach(s => s.clearFilters());
+  t.getAutoFilter().clearCriteria();
   const n = t.getRowCount();
   if (n > 0) t.deleteRowsAt(0, n);
   const ls = d.linhas.filter(l => Array.isArray(l) && l.length >= 8 && typeof l[7] === "number")
@@ -22,6 +25,11 @@ function main(workbook: ExcelScript.Workbook, dados: string): string {
   if (ls.length) {
     t.addRows(-1, ls);
     formulas(t);
+    // linhas novas herdam o azul do cabeçalho: volta ao estilo da tabela
+    const corpo = t.getRangeBetweenHeaderAndTotal().getFormat();
+    corpo.getFill().clear(); corpo.getFont().setColor("#1F2328"); corpo.getFont().setBold(false);
+    const tc = t.getColumnByName("Tempo no cliente");
+    if (tc) coresTempo(tc.getRangeBetweenHeaderAndTotal());  // apagar as linhas leva junto a formatação condicional
   }
   ws.getRange("B3").setValue("Atualizado em " + d.atualizado + " · " + ls.length + " veículo(s) no cliente · o tempo é recalculado ao abrir");
   return "Painel atualizado: " + ls.length + " veículo(s) no cliente.";
@@ -73,15 +81,6 @@ function montar(workbook: ExcelScript.Workbook) {
   col("Dias em diária").setNumberFormat('0;-0;"–"');
   col("Dias em diária").getFormat().setHorizontalAlignment(ExcelScript.HorizontalAlignment.center);
 
-  // cores do tempo no cliente
-  const tempo = ws.getRange("M10:M2000");
-  tempo.getFormat().getFont().setColor("#107C41"); tempo.getFormat().getFont().setBold(true);
-  const verm = tempo.addConditionalFormat(ExcelScript.ConditionalFormatType.cellValue).getCellValue();
-  verm.setRule({ formula1: "=1", operator: ExcelScript.ConditionalCellValueOperator.greaterThanOrEqual });
-  verm.getFormat().getFill().setColor("#FDE7E9"); verm.getFormat().getFont().setColor("#A4262C");
-  const amar = tempo.addConditionalFormat(ExcelScript.ConditionalFormatType.cellValue).getCellValue();
-  amar.setRule({ formula1: "=4/24", formula2: "=0.99999", operator: ExcelScript.ConditionalCellValueOperator.between });
-  amar.getFormat().getFill().setColor("#FFF4CE"); amar.getFormat().getFont().setColor("#8A5A06");
 
   // indicadores (seguem os filtros: SUBTOTAL só conta as linhas visíveis)
   const kp: [string, string, string, string][] = [
@@ -92,7 +91,7 @@ function montar(workbook: ExcelScript.Workbook) {
   kp.forEach(k => {
     const l = ws!.getRange(k[0]); l.setValue(k[1]);
     l.getFormat().getFont().setColor(CINZA); l.getFormat().getFont().setSize(9); l.getFormat().getFont().setBold(true);
-    const v = l.getOffsetRange(1, 0); v.setFormula(k[2]);
+    const v = l.getOffsetRange(1, 0); v.setNumberFormat("General"); v.setFormula(k[2]);  // a coluna E é texto (Viagem): sem isso a fórmula vira texto
     v.getFormat().getFont().setSize(20); v.getFormat().getFont().setBold(true); v.getFormat().getFont().setColor(k[3]);
     v.getFormat().setHorizontalAlignment(ExcelScript.HorizontalAlignment.left);
     l.getResizedRange(1, 1).getFormat().getFill().setColor("#F4F6FA");
@@ -105,8 +104,20 @@ function montar(workbook: ExcelScript.Workbook) {
   const fs: [string, number, number][] = [["Negócio", 120, 150], ["Gerente", 280, 230], ["Faixa", 520, 120], ["Status", 650, 120]];
   fs.forEach(f => {
     const sl = workbook.addSlicer(t, f[0], ws!);
-    sl.setLeft(12); sl.setTop(f[1]); sl.setWidth(215); sl.setHeight(f[2]);
+    sl.setLeft(12); sl.setTop(f[1]); sl.setWidth(175); sl.setHeight(f[2]);
     if (f[0] === "Faixa") sl.setCaption("Tempo no cliente");
   });
   return { ws: ws, t: t };
+}
+
+// tempo no cliente: verde até 4h, amarelo acima de 4h, vermelho em diária (24h+)
+function coresTempo(rg: ExcelScript.Range) {
+  rg.getFormat().getFont().setColor("#107C41"); rg.getFormat().getFont().setBold(true);
+  rg.clearAllConditionalFormats();
+  const verm = rg.addConditionalFormat(ExcelScript.ConditionalFormatType.cellValue).getCellValue();
+  verm.setRule({ formula1: "=1", operator: ExcelScript.ConditionalCellValueOperator.greaterThanOrEqual });
+  verm.getFormat().getFill().setColor("#FDE7E9"); verm.getFormat().getFont().setColor("#A4262C");
+  const amar = rg.addConditionalFormat(ExcelScript.ConditionalFormatType.cellValue).getCellValue();
+  amar.setRule({ formula1: "=4/24", formula2: "=0.99999", operator: ExcelScript.ConditionalCellValueOperator.between });
+  amar.getFormat().getFill().setColor("#FFF4CE"); amar.getFormat().getFont().setColor("#8A5A06");
 }

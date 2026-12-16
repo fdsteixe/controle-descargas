@@ -5,10 +5,10 @@ const ES={HorizontalAlignment:{left:"Left",right:"Right",center:"Center"},Condit
 const load=f=>{const c={ExcelScript:ES,console}; vm.createContext(c); vm.runInContext(fs.readFileSync(path.join(dir,f,f+".js"),"utf8")+";this.main=main;",c); return c.main;};
 function tabela(cab,linhas){ let L=linhas.map(l=>l.slice()); const formulas={};
   const t={cab,get L(){return L},formulas, getHeaderRowRange:()=>({getValues:()=>[cab],getFormat:()=>nada}), getRowCount:()=>L.length,
-    getRangeBetweenHeaderAndTotal:()=>{ if(!L.length) throw new Error("sem linhas"); return {getValues:()=>L.map(l=>l.slice())}; },
+    getRangeBetweenHeaderAndTotal:()=>{ if(!L.length) throw new Error("sem linhas"); return {getValues:()=>L.map(l=>l.slice()),getFormat:()=>nada}; },
     deleteRowsAt:(i,n)=>{L.splice(i,n);}, addRows:(i,v)=>{ assert(i===-1||i===undefined); v.forEach(x=>{assert.strictEqual(x.length,cab.length); L.push(x.slice());}); },
-    getColumnByName:n=>{ const j=cab.indexOf(n); if(j<0) return undefined; return {getRangeBetweenHeaderAndTotal:()=>({setFormula:f=>{formulas[n]=f;},getEntireColumn:()=>nada})}; },
-    setName:()=>{}, setPredefinedTableStyle:()=>{} }; return t; }
+    getColumnByName:n=>{ const j=cab.indexOf(n); if(j<0) return undefined; return {getRangeBetweenHeaderAndTotal:()=>({setFormula:f=>{formulas[n]=f;},getEntireColumn:()=>nada,getFormat:()=>nada,clearAllConditionalFormats(){},addConditionalFormat:()=>nada})}; },
+    setName:()=>{}, setPredefinedTableStyle:()=>{}, getAutoFilter:()=>({clearCriteria(){t.filtroLimpo=(t.filtroLimpo||0)+1;}}) }; return t; }
 const VC=["Viagem","Placa","Tipo veículo","Transportadora","Operador","Negócios","Gerentes","Status","Status manual","NF primeira","NF última","Qtd NFs","Peso líquido","Início real","Atualizado em","Finalizada em"];
 const CC=["Chave","Viagem","Seq","Cliente","Negócio","Gerente","Supervisor","Item principal","Qtd NFs","Peso líquido","Chegada","Saída","Chegada por","Saída por","Obs"];
 const v=(id,pl,tr,st)=>{const l=Array(VC.length).fill("");l[0]=id;l[1]=pl;l[3]=tr;l[7]=st;return l;};
@@ -22,11 +22,11 @@ assert.strictEqual(D.linhas[1][5],""); assert(/^\d\d\/\d\d\/\d{4} \d\d:\d\d$/.te
 // arquivo do comercial
 const sheets={}, tables={}; let slicers=[];
 const mkWs=n=>{ const cells={}; const ws={name:n,cells,getName:()=>n, setPosition(){},setShowGridlines(){},setTabColor(){},delete(){delete sheets[n];},getUsedRange:()=>undefined,
-  getRange:a=>({setValue:x=>{cells[a]=x;},setFormula:x=>{cells[a]=x;},getFormat:()=>nada,setNumberFormat(){},setColumnHidden(){},getOffsetRange:()=>({setFormula:x=>{cells[a+"+1"]=x;},getFormat:()=>nada}),getResizedRange:()=>({getFormat:()=>nada}),addConditionalFormat:()=>nada}),
+  getRange:a=>({setValue:x=>{cells[a]=x;},setFormula:x=>{cells[a]=x;},getFormat:()=>nada,setNumberFormat(){},setColumnHidden(){},getOffsetRange:()=>({setNumberFormat(){},setFormula:x=>{cells[a+"+1"]=x;},getFormat:()=>nada}),getResizedRange:()=>({getFormat:()=>nada}),addConditionalFormat:()=>nada}),
   getRangeByIndexes:(r,c2,nr,nc)=>({getFormat:()=>nada,setValues:v=>{ ws.hdr=v[0]; }}),
   addTable:(r,h)=>{ const t=tabela(ws.hdr,[]); tables.tPainel=t; return t; } }; sheets[n]=ws; return ws; };
 mkWs("Planilha1");
-const wbP={getWorksheet:n=>sheets[n],addWorksheet:mkWs,getTable:n=>tables[n],getWorksheets:()=>Object.values(sheets),addSlicer:(t,f,ws)=>{assert(t.cab.includes(f),f); const s=Object.assign({f},{setLeft(){},setTop(){},setWidth(){},setHeight(){},setCaption(x){s.cap=x;}}); slicers.push(s); return s;}};
+const wbP={getWorksheet:n=>sheets[n],addWorksheet:mkWs,getTable:n=>tables[n],getWorksheets:()=>Object.values(sheets),getSlicers:()=>slicers,addSlicer:(t,f,ws)=>{assert(t.cab.includes(f),f); const s=Object.assign({f},{setLeft(){},setTop(){},setWidth(){},setHeight(){},setCaption(x){s.cap=x;},clearFilters(){s.limpo=(s.limpo||0)+1;}}); slicers.push(s); return s;}};
 const atualizar=load("Atualizar Painel Comercial");
 let r=atualizar(wbP,dados); console.log("✔",r);
 const T=tables.tPainel; assert.strictEqual(T.L.length,2); assert.strictEqual(T.L[0][0],"200"); assert.strictEqual(T.L[0][5],"(sem gerente)"); assert.strictEqual(slicers.length,4);
@@ -35,7 +35,7 @@ r=atualizar(wbP,JSON.stringify({atualizado:"x",linhas:[]})); assert.strictEqual(
 r=atualizar(wbP,dados); assert.strictEqual(T.L.length,2); console.log("✔ 2ª e 3ª execução trocam só as linhas");
 assert.throws(()=>atualizar(wbP,"lixo"),/não é o resultado/);
 // painel da equipe (só garante que roda e grava as fórmulas)
-const sheetsB={}; const wbB={getTable:n=>({tClientes:tC,tViagens:tV})[n],getWorksheet:n=>sheetsB[n],addWorksheet:n=>{const ws=mkWs(n); sheetsB[n]=ws; ws.getRange=a=>({setValue:x=>{ws.cells[a]=x;},setValues:x=>{ws.cells[a]=x;},setFormula:x=>{ws.cells[a]=x;},getFormat:()=>nada,setNumberFormat(){},setColumnHidden(){},getDataValidation:()=>({setRule:x=>{ws.cells[a+"dv"]=x;}}),getOffsetRange:()=>({setFormula:x=>{ws.cells[a+"+1"]=x;},getFormat:()=>nada}),getResizedRange:()=>({getFormat:()=>nada}),addConditionalFormat:()=>nada,select(){}}); return ws;}};
+const sheetsB={}; const wbB={getTable:n=>({tClientes:tC,tViagens:tV})[n],getWorksheet:n=>sheetsB[n],addWorksheet:n=>{const ws=mkWs(n); sheetsB[n]=ws; ws.getRange=a=>({setValue:x=>{ws.cells[a]=x;},setValues:x=>{ws.cells[a]=x;},setFormula:x=>{ws.cells[a]=x;},getFormat:()=>nada,setNumberFormat(){},setColumnHidden(){},getDataValidation:()=>({setRule:x=>{ws.cells[a+"dv"]=x;}}),getOffsetRange:()=>({setNumberFormat(){},setFormula:x=>{ws.cells[a+"+1"]=x;},getFormat:()=>nada}),getResizedRange:()=>({getFormat:()=>nada}),addConditionalFormat:()=>nada,select(){}}); return ws;}};
 r=load("Criar Painel Equipe")(wbB); console.log("✔",r); const P=sheetsB.Painel.cells;
 assert.match(P.B12,/^=LET\(/); assert.strictEqual(P["C5dv"].list.source,"=$AA$1#");
 const par=s=>{let n=0;for(const ch of s.replace(/"[^"]*"/g,"")){if(ch==="(")n++;if(ch===")")n--;assert(n>=0);}return n;};
