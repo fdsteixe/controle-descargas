@@ -51,7 +51,7 @@ function montar(workbook: ExcelScript.Workbook) {
 
   // larguras: A margem, B..C filtros, D espaço, E..O tabela
   const larg = [2, 16, 16, 2, 11, 10, 15, 26, 14, 18, 18, 13, 13, 11, 16, 4, 4];
-  larg.forEach((w, i) => ws!.getRangeByIndexes(0, i, 1, 1).getFormat().setColumnWidth(w * 7));
+  larg.forEach((w, i) => ws!.getRangeByIndexes(0, i, 1, 1).getFormat().setColumnWidth(w * 5.5));
 
   const t1 = ws.getRange("B2"); t1.setValue("Cargas aguardando descarga — CD Duque de Caxias (603)");
   t1.getFormat().getFont().setSize(20); t1.getFormat().getFont().setBold(true); t1.getFormat().getFont().setColor(NAVY);

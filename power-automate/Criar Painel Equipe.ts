@@ -20,14 +20,14 @@ function main(workbook: ExcelScript.Workbook): string {
   const NAVY = "#1B2952", CINZA = "#55607A";
 
   // larguras: A margem, B..L tabela
-  const larg = [2, 11, 10, 15, 26, 14, 18, 18, 15, 13, 11, 4];
-  larg.forEach((w, i) => ws.getRangeByIndexes(0, i, 1, 1).getFormat().setColumnWidth(w * 7));
+  const larg = [2, 14, 10, 15, 26, 14, 18, 18, 15, 13, 11, 4];
+  larg.forEach((w, i) => ws.getRangeByIndexes(0, i, 1, 1).getFormat().setColumnWidth(w * 5.5));
 
   // título
   const t = ws.getRange("B2"); t.setValue("Veículos no cliente — CD Duque de Caxias (603)");
   t.getFormat().getFont().setSize(20); t.getFormat().getFont().setBold(true); t.getFormat().getFont().setColor(NAVY);
   const s = ws.getRange("B3");
-  s.setFormula('="Atualiza sozinho a cada lançamento do suplemento · agora: "&TEXT(NOW(),"dd/mm/yyyy hh:mm")');
+  s.setFormula('="Atualiza sozinho a cada lançamento do suplemento · agora: "&TEXT(NOW(),"dd/mm")&"/"&YEAR(NOW())&" "&TEXT(NOW(),"hh:mm")');
   s.getFormat().getFont().setColor(CINZA);
 
   // filtros (listas escondidas em AA:AC)
