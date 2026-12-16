@@ -237,7 +237,7 @@ body.semMenu main, body.semMenu .main{padding-left:56px}
 <div class="modal" id="mImg"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="iT" style="max-width:640px">
   <div><h3 id="iT">Imagem do Resumo</h3><p class="sm" id="iP" style="margin:4px 0 0">Copie e cole no grupo do WhatsApp (Ctrl+V).</p></div>
   <img id="iImg" alt="Resumo de pendentes de descarga" style="width:100%;border:1px solid var(--line);border-radius:8px">
-  <p class="sm" style="margin:0">Se o botão não copiar, clique com o botão direito na imagem → <b>Copiar imagem</b>.</p>
+  <p class="sm" style="margin:0">No Excel Online o botão abre uma janelinha com a imagem: clique em <b>Copiar imagem</b> lá. Se o Excel perguntar, clique em <b>Permitir</b>.</p>
   <div class="row"><button class="btn gh" id="iNo" style="flex:1">Fechar</button><button class="btn ok" id="iCop" style="flex:1">Copiar imagem</button></div>
 </div></div>
 <style>#capRes .rt td,#capRes .rt th{position:static!important;font-size:13px;padding:8px 7px}</style>
@@ -272,7 +272,7 @@ const kg = n => (Number(n)||0).toLocaleString("pt-BR",{maximumFractionDigits:0})
 const msg = e => (e && e.message) || String(e);
 function toast(m, err){ const t = $("#toast"); t.textContent = m; t.className = "toast show" + (err ? " err" : ""); clearTimeout(t._h); t._h = setTimeout(() => t.className = "toast", 3500); }
 async function copiar(txt){ try { await navigator.clipboard.writeText(txt); return toast("Texto copiado — cole no WhatsApp"); } catch(e){}
-  const c = $("#clip"); c.classList.remove("hide"); c.value = txt; c.select(); try { document.execCommand("copy"); toast("Texto copiado — cole no WhatsApp"); } catch(e){ toast("Não foi possível copiar", true); } c.classList.add("hide"); }
+  const c = $("#clip"); c.classList.remove("hide"); c.value = txt; c.select(); try { if (!document.execCommand("copy")) throw 0; toast("Texto copiado — cole no WhatsApp"); } catch(e){ toast("Não foi possível copiar", true); } c.classList.add("hide"); }
 function confirmar(t){ return new Promise(ok => { $("#cfT").textContent = t; $("#mConf").classList.add("open");
   const fim = r => { $("#mConf").classList.remove("open"); $("#cfOk").onclick = $("#cfNo").onclick = null; ok(r); };
   $("#cfOk").onclick = () => fim(true); $("#cfNo").onclick = () => fim(false); }); }
@@ -691,7 +691,24 @@ async function abrirImagem(tipo, lembrete){
 $("#rImg").onclick = () => abrirImagem("resumo", false);
 $("#iNo").onclick = () => $("#mImg").classList.remove("open");
 $("#iCop").onclick = async () => { try { await navigator.clipboard.write([new ClipboardItem({"image/png": imgBlob})]); toast("Imagem copiada — cole no WhatsApp (Ctrl+V)"); }
-  catch(e){ toast("O Excel não deixou copiar direto: clique com o botão direito na imagem → Copiar imagem", true); } };
+  catch(e){ if (!janelaCopia($("#iImg").src)) toast("O Excel não deixou copiar direto: clique com o botão direito na imagem → Copiar imagem", true); } };
+/** O Excel Online não deixa o painel copiar imagem: abre uma janelinha própria (fora do Excel), onde a cópia é liberada.
+    A imagem vai em partes (mensagens têm limite de tamanho). Devolve false se esta versão do Office não tiver esse recurso. */
+function janelaCopia(url){
+  try { if (!(window.Office && Office.context && Office.context.ui && Office.context.requirements.isSetSupported("DialogApi", "1.2"))) return false; }
+  catch(e){ return false; }
+  const end = new URL("copiar.html", location.href).href;
+  Office.context.ui.displayDialogAsync(end, {height:75, width:70, displayInIframe:false}, r => {
+    if (r.status !== Office.AsyncResultStatus.Succeeded) { toast("Não abriu a janela de cópia: clique com o botão direito na imagem → Copiar imagem", true); return; }
+    const dlg = r.value;
+    dlg.addEventHandler(Office.EventType.DialogMessageReceived, a => {
+      if (a.message === "pronto") { dlg.messageChild("ini"); for (let i = 0; i < url.length; i += 30000) dlg.messageChild(url.slice(i, i + 30000)); dlg.messageChild("fim"); }
+      else if (a.message === "ok") { toast("Imagem copiada — cole no WhatsApp (Ctrl+V)"); setTimeout(() => { try { dlg.close(); } catch(e){} }, 1500); }
+    });
+  });
+  toast("Abrindo uma janela para copiar a imagem…");
+  return true;
+}
 /* ---- lembrete a cada X horas (horários redondos: 0h, 3h, 6h…), só com o painel aberto ---- */
 const lembH = () => Math.min(12, Math.max(1, Number(S.get("dsc2.lembH")) || 3));
 function slotLemb(t){ const m = new Date(t); m.setHours(0,0,0,0); const p = lembH()*36e5; return m.getTime() + Math.floor((t - m.getTime())/p)*p; }

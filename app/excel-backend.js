@@ -8,7 +8,7 @@
    - datas ficam como data/hora do Excel; no JavaScript, milissegundos.
    ===================================================================== */
 const ExcelBackend = (() => {
-  const FMT = "dd/mm/yyyy hh:mm";
+  const FMT = "dd/mm/yyyy hh:mm", MOE = "#,##0.00";
   const VC = ["Viagem","Placa","Tipo veículo","Transportadora","Operador","Negócios","Gerentes","Status","Status manual",
     "NF primeira","NF última","Qtd NFs","Peso líquido","Início real","Atualizado em","Finalizada em"];
   const CC = ["Chave","Viagem","Seq","Cliente","Negócio","Gerente","Supervisor","Item principal","Qtd NFs","Peso líquido",
@@ -18,7 +18,7 @@ const ExcelBackend = (() => {
   const SCH = {
     tViagens:          {aba:"Viagens",             cols:VC, dt:[13,14,15]},
     tClientes:         {aba:"Clientes",            cols:CC, dt:[10,11]},
-    tHistViagens:      {aba:"Hist_Viagens",        cols:HVC, dt:[13,14,15,16]},
+    tHistViagens:      {aba:"Hist_Viagens",        cols:HVC, dt:[13,14,15,16], num:[17,18]},
     tHistClientes:     {aba:"Hist_Clientes",       cols:CC, dt:[10,11]},
     tVeiculos:         {aba:"Cad_Veiculos",        cols:["Placa","Tipo","Transportadora"]},
     tTransportadoras:  {aba:"Cad_Transportadoras", cols:["Transportadora"]},
@@ -29,7 +29,7 @@ const ExcelBackend = (() => {
     tItens:            {aba:"Cad_Itens",           cols:["Cd Item","Descrição","Negócio"]},
     tEquipe:           {aba:"Equipe",              cols:["Nome","PIN","Perfil"]},
     tConfig:           {aba:"Config",              cols:["Parâmetro","Valor"]},
-    tDiarias:          {aba:"Diarias",             cols:["Viagem","Valor diária","Atualizado por","Atualizado em"], dt:[3]}
+    tDiarias:          {aba:"Diarias",             cols:["Viagem","Valor diária","Atualizado por","Atualizado em"], dt:[3], num:[1]}
   };
   const CAD = {veic:"tVeiculos", transp:"tTransportadoras", ger:"tGerentes", neg:"tNegocios", status:"tStatus", sup:"tSupervisorGerente", item:"tItens", eq:"tEquipe"};
   const ADM = new Set(["eq"]);   // só a Equipe é exclusiva do administrador
@@ -116,8 +116,9 @@ const ExcelBackend = (() => {
   /* ---------- gravação (enfileira; o ctx.sync() grava) ---------- */
   function fmtDatas(ctx, n, ini, qtd, c0, larg){
     if (!qtd) return; const b = tab(ctx, n).getDataBodyRange();
-    (SCH[n].dt || []).forEach(c => { if (c0 != null && (c < c0 || c >= c0 + larg)) return;
-      b.getCell(ini, c).getResizedRange(qtd - 1, 0).numberFormat = Array.from({length:qtd}, () => [FMT]); });
+    const aplica = (cs, f) => (cs || []).forEach(c => { if (c0 != null && (c < c0 || c >= c0 + larg)) return;
+      b.getCell(ini, c).getResizedRange(qtd - 1, 0).numberFormat = Array.from({length:qtd}, () => [f]); });
+    aplica(SCH[n].dt, FMT); aplica(SCH[n].num, MOE);   // colunas de valor em reais (não herdam o formato de data da vizinha)
   }
   /** grava valores numa linha existente a partir da coluna c0 */
   function por(ctx, n, i, c0, vals){
@@ -210,6 +211,7 @@ const ExcelBackend = (() => {
       await ctx.sync();
     }
     await migrarHist(ctx);
+    await formatarValores(ctx);
     pronto = true;
   }
   /** planilhas antigas: acrescenta as colunas novas no fim de tHistViagens e preenche as viagens que já estão lá */
@@ -222,6 +224,14 @@ const ExcelBackend = (() => {
     const hv = await lerGrande(ctx, "tHistViagens"), hc = await lerGrande(ctx, "tHistClientes"), L = await ler(ctx, ["tDiarias"]), vd = mapaVd(L.tDiarias);
     const {lista} = montar(hv, hc);
     for (let s = 0; s < lista.length; s += 500) { lista.slice(s, s + 500).forEach(v => por(ctx, "tHistViagens", v._i, 16, extraH(v, vd[v.v]))); await ctx.sync(); }
+  }
+  /** corrige o formato das colunas em reais das linhas que já existem (1x por abertura do painel) */
+  async function formatarValores(ctx){
+    const ns = ["tHistViagens","tDiarias"], bs = ns.map(n => { const b = tab(ctx, n).getDataBodyRange(); b.load("rowCount"); return b; });
+    await ctx.sync();
+    ns.forEach((n, k) => fmtDatas(ctx, n, 0, bs[k].rowCount, null, 0));
+    tab(ctx, "tHistViagens").getDataBodyRange().getCell(0, 16).format.columnWidth = 125;   // "Chegada no cliente" sem cortar
+    await ctx.sync();
   }
   async function tabelasExistem(ctx){ const ts = ctx.workbook.tables; ts.load("items/name"); await ctx.sync(); return new Set(ts.items.map(t => t.name)); }
   const run = fn => Excel.run(async ctx => { try { return await fn(ctx); } catch(e) {
