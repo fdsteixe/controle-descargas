@@ -173,8 +173,10 @@ body.semMenu main, body.semMenu .main{padding-left:56px}
     <section class="view" id="v-cadastros">
       <div><h1>Cadastros</h1><p class="lead">Listas usadas nos campos editáveis do painel e regras de preenchimento automático da importação.</p></div>
       <div class="tabs" id="kTabs"></div>
-      <div class="row" style="align-items:flex-start;gap:16px">
-        <div class="box" style="flex:2 1 520px;min-width:0;overflow:hidden">
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <!-- formulário em cima da lista: cadastra sem precisar rolar até o fim da tabela -->
+        <div class="box" style="padding:18px;display:flex;flex-direction:column;gap:11px;border-top:4px solid var(--lime)" id="kForm"></div>
+        <div class="box" style="min-width:0;overflow:hidden">
           <div class="row" style="padding:12px 14px;border-bottom:1px solid var(--line)">
             <div style="flex:1 1 220px"><b style="color:var(--navy)" id="kTit"></b><div class="sm" id="kDesc"></div></div>
             <input id="kQ" placeholder="Buscar…" style="width:190px">
@@ -183,7 +185,6 @@ body.semMenu main, body.semMenu .main{padding-left:56px}
           <div class="scroll"><table style="min-width:440px"><thead><tr id="kHead"></tr></thead><tbody id="kBody"></tbody></table></div>
           <p class="sm" id="kTot" style="padding:8px 14px;margin:0"></p>
         </div>
-        <div class="box" style="flex:1 1 280px;padding:18px;display:flex;flex-direction:column;gap:11px;border-top:4px solid var(--lime)" id="kForm"></div>
       </div>
     </section>
 
@@ -773,8 +774,8 @@ function formCad(){ const d = CAD[cadTipo], v = cadEdit ? Object.fromEntries(d.c
   const dl = {Transportadora: D.listas.transp, Gerente: D.listas.ger.map(x => x[0]), Negócio: D.listas.neg.map(x => x[0]), Diretor: [...new Set(D.listas.ger.map(x => x[1]).filter(Boolean))], "Diretor fixo": [...new Set(D.listas.ger.map(x => x[1]).filter(Boolean))]};
   if (cadTipo === "transp" || cadTipo === "ger" && false) delete dl.Transportadora;
   $("#kForm").innerHTML = `<h3 style="margin:0;font:600 19px Oswald,'Arial Narrow',sans-serif;color:#1B2952">${cadEdit ? "Editar" : "Novo"}: ${d.rot.toLowerCase()}</h3>
-    ${d.cols.map((c,i) => c === "Perfil" ? `<div class="fld"><label for="f${i}">${c}</label><select id="f${i}">${["Operador","Administrador","Visitante"].map(o => `<option ${v[c]===o?"selected":""}>${o}</option>`).join("")}</select></div>`
-      : `<div class="fld"><label for="f${i}">${c}</label><input id="f${i}" ${dl[c] && !(i===0) ? `list="dlf${i}"` : ""} value="${esc(c==="PIN" ? "" : v[c] ?? "")}" ${c==="PIN" ? `type="password" placeholder="${cadEdit ? "Em branco = mantém" : "PIN de acesso"}"` : ""}>${dl[c] && i ? `<datalist id="dlf${i}">${dl[c].map(o => `<option value="${esc(o)}">`).join("")}</datalist>` : ""}</div>`).join("")}
+    <div style="display:flex;flex-wrap:wrap;gap:10px">${d.cols.map((c,i) => c === "Perfil" ? `<div class="fld" style="flex:1 1 170px"><label for="f${i}">${c}</label><select id="f${i}">${["Operador","Administrador","Visitante"].map(o => `<option ${v[c]===o?"selected":""}>${o}</option>`).join("")}</select></div>`
+      : `<div class="fld" style="flex:1 1 170px"><label for="f${i}">${c}</label><input id="f${i}" ${dl[c] && !(i===0) ? `list="dlf${i}"` : ""} value="${esc(c==="PIN" ? "" : v[c] ?? "")}" ${c==="PIN" ? `type="password" placeholder="${cadEdit ? "Em branco = mantém" : "PIN de acesso"}"` : ""}>${dl[c] && i ? `<datalist id="dlf${i}">${dl[c].map(o => `<option value="${esc(o)}">`).join("")}</datalist>` : ""}</div>`).join("")}</div>
     <div class="row"><button class="btn pri" id="kSalvar" style="flex:1">Salvar</button>${cadEdit ? `<button class="btn gh" id="kNovo">Cancelar</button>` : ""}</div>`;
   $("#kSalvar").onclick = salvarCad; const n = $("#kNovo"); if (n) n.onclick = () => { cadEdit = null; formCad(); }; }
 async function salvarCad(){ const d = CAD[cadTipo], o = {}; d.cols.forEach((c,i) => o[c] = $("#f" + i).value.trim()); $("#kSalvar").disabled = true;
