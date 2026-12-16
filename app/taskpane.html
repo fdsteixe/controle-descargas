@@ -225,7 +225,8 @@ body.semMenu main, body.semMenu .main{padding-left:56px}
   <div class="row"><div class="fld" style="flex:1 1 140px"><label for="ePl">Placa</label><input id="ePl" list="dlPl" style="text-transform:uppercase"></div>
     <div class="fld" style="flex:2 1 220px"><label for="eTr">Transportadora</label><input id="eTr" list="dlTr"></div></div>
   <div class="warn hide" id="eAv" style="gap:8px"></div>
-  <div class="fld"><label for="eSt">Status</label><select id="eSt"></select></div>
+  <div class="row"><div class="fld" style="flex:1 1 160px"><label for="eSt">Status</label><select id="eSt"></select></div>
+    <div class="fld" style="flex:1 1 160px"><label for="eVd">Valor da diária (R$)</label><input id="eVd" inputmode="decimal" placeholder="Ex.: 350,00"><span class="sm" id="eVdP"></span></div></div>
   <div class="fld"><label>Negócio <span class="sm">(pode marcar mais de um · o 1º é o de maior peso e é o que conta no Resumo)</span></label><div class="picks" id="eNeg"></div></div>
   <div class="fld"><label>Gerente <span class="sm">(pode marcar mais de um · o 1º é o de maior peso e é o que conta no Resumo)</span></label><input id="eGq" placeholder="Filtrar gerentes…" style="width:100%;margin-bottom:6px"><div class="picks" id="eGer"></div></div>
   <div class="fld hide" id="eChgW"><label>Registros de chegada <span class="sm">(lançou errado? limpe e registre de novo no painel)</span></label><div id="eChg" style="display:flex;flex-direction:column;gap:6px"></div></div>
@@ -344,6 +345,12 @@ function pend(v){ const p = [];
   if (!v.pl) p.push("Sem placa"); else if (!D.listas.veic.some(x => norm(x[0]) === norm(v.pl))) p.push("Placa sem cadastro");
   if (!v.tr) p.push("Sem transportadora"); else if (!D.listas.transp.some(x => norm(x) === norm(v.tr))) p.push("Transportadora sem cadastro");
   return p; }
+const brl = n => Number(n).toLocaleString("pt-BR", {style:"currency", currency:"BRL"});
+/* "350,00" / "1.250,50" / "350.5" → número; vazio = 0; inválido ou negativo = NaN */
+function numBR(s){ s = String(s || "").replace(/R\$|\s/g, ""); if (!s) return 0; if (/,/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
+  const n = Number(s); return isFinite(n) && n >= 0 ? Math.round(n*100)/100 : NaN; }
+/* diárias = cada 24h completas no cliente onde está aguardando; custo = diárias × valor da diária da viagem */
+const custoV = v => { const n = v.I && v.I.espera != null ? Math.floor(v.I.espera/24) : 0; return {n, c: n && v.vd ? n*v.vd : 0}; };
 const negsTxt = v => v.negs.length ? v.negs.join(" / ") : "–", gersTxt = v => v.gers.length ? v.gers.join(" / ") : "–";
 
 /* ============================ PAINEL ============================ */
@@ -438,7 +445,7 @@ function linhaViagem(v, t){
     <td>${esc(v.tr||"")}${I.pend.filter(p => /ransp/.test(p)).map(p => `<div><span class="alrt">⚠ ${p}</span></div>`).join("")}</td><td>${cli}</td>
     <td>${esc(negsTxt(v))}</td><td>${esc(gersTxt(v))}</td><td class="sm">${esc(v.nf1)}${v.nf2 && v.nf2 !== v.nf1 ? " / " + esc(v.nf2) : ""}<div>${v.nfs} NF${v.nfs>1?"s":""}</div></td>
     <td>${kg(v.kg)}</td><td class="sm">${alvo && alvo.chg ? fmt(alvo.chg) : "–"}</td><td class="sm">${alvo && alvo.sai ? fmt(alvo.sai) : "–"}</td>
-    <td>${stTag(v.st)}</td><td>${rota}</td>
+    <td>${stTag(v.st)}</td><td>${rota}${custoV(v).n ? `<div class="sm" style="color:#B4362F;font-weight:700">${custoV(v).n} diária(s)${v.vd ? " · " + brl(custoV(v).c) : " · sem valor"}</div>` : ""}</td>
     <td style="white-space:nowrap;text-align:right">${acao} <button class="ico" data-ed="${esc(v.v)}" title="Editar viagem" aria-label="Editar viagem ${esc(v.v)}">✎</button></td></tr>`;
   if (aberta) h += v.cls.map(c => { const tc = c.chg ? ((c.sai || t) - c.chg)/36e5 : null, s = !c.chg ? "A chegar" : c.sai ? "Entregue" : "Aguardando";
     const tg = s === "Entregue" ? "tg" : s === "Aguardando" ? `t${nivel(tc)}` : "tc";
@@ -468,6 +475,7 @@ function cardViagem(v, t){
     <div class="sm">${esc(negsTxt(v))} · ${esc(gersTxt(v))}</div>
     <div class="sm">${esc(v.tr || "sem transportadora")}${v.tp ? " · " + esc(v.tp) : ""}${v.op ? " · op. " + esc(v.op) : ""}</div>
     <div class="sm">NF ${esc(v.nf1)}${v.nf2 && v.nf2 !== v.nf1 ? " / " + esc(v.nf2) : ""} (${v.nfs}) · ${kg(v.kg)} kg${alvo && alvo.chg ? " · chegada " + fmt(alvo.chg) : ""}</div>
+    ${custoV(v).n ? `<div class="sm" style="color:#B4362F;font-weight:700">${custoV(v).n} diária(s)${v.vd ? " · " + brl(custoV(v).c) : " · valor da diária não informado (✎)"}</div>` : ""}
     ${I.pend.length ? `<div>${I.pend.map(p => `<span class="alrt">⚠ ${p}</span>`).join(" ")}</div>` : ""}
     <div class="vc-act">${n > 1 ? `<span class="sm" style="margin-right:auto">${aberta ? "▼" : "▶"} ${n} clientes</span>` : ""}${acao}<button class="ico" data-ed="${esc(v.v)}" title="Editar viagem" aria-label="Editar viagem ${esc(v.v)}">✎</button></div>`;
   if (aberta) h += v.cls.map(c => { const tc = c.chg ? ((c.sai || t) - c.chg)/36e5 : null, s = !c.chg ? "A chegar" : c.sai ? "Entregue" : "Aguardando";
@@ -501,7 +509,7 @@ $("#pExp").onclick = () => { const todas = D.viagens.filter(v => v.cls.length > 
 $("#pWa").onclick = () => abrirImagem("painel");
 $("#pTxt").onclick = () => { const t = Date.now(), ag = ultPainel.l.filter(v => v.I.ag.length).map(v => ({v, c:v.I.atual, h:v.I.espera})).sort((a,b) => b.h - a.h);
   let s = `🚚 *AGUARDANDO DESCARGA — ${fmt(t)}*\nTotal: *${ag.length}* veículo(s)\n\n`;
-  ag.forEach(x => s += `${x.h>=24?"🔴":x.h>=D.alertaH?"🟡":"🟢"} ${x.c.cli} — ${x.v.pl} (viagem ${x.v.v}) — ${gersTxt(x.v)} — *${dur(x.h)}* desde ${fmt(x.c.chg)}\n`);
+  ag.forEach(x => { const k = custoV(x.v); s += `${x.h>=24?"🔴":x.h>=D.alertaH?"🟡":"🟢"} ${x.c.cli} — ${x.v.pl} (viagem ${x.v.v}) — ${gersTxt(x.v)} — *${dur(x.h)}* desde ${fmt(x.c.chg)}${k.n ? ` — ${k.n} diária(s)${x.v.vd ? " = " + brl(k.c) : ""}` : ""}\n`; });
   copiar(s + `\n🟢 até ${D.alertaH}h · 🟡 acima de ${D.alertaH}h · 🔴 24h ou mais`); };
 
 /* ============================ chegada / saída ============================ */
@@ -549,12 +557,16 @@ document.addEventListener("click", e => {
   const sts = [...new Set(D.listas.status.concat(v.st ? [v.st] : []))];
   $("#eSt").innerHTML = sts.map(s => `<option ${s===v.st?"selected":""}>${esc(s)}</option>`).join("");
   const negOpts = [...new Set(D.listas.neg.map(x => x[0]).concat(v.negs))]; picks($("#eNeg"), negOpts, ed.negs);
+  $("#eVd").value = v.vd ? String(v.vd).replace(".", ",") : ""; custoEd();
   $("#eGq").value = ""; desenhaGer(); avisoEd(); desenhaChg();
   $("#mEd").classList.add("open");
 });
 function desenhaGer(){ const q = norm($("#eGq").value); const opts = [...new Set(D.listas.ger.map(x => x[0]).concat(ed.v.gers))].sort((a,b) => a.localeCompare(b));
   picks($("#eGer"), opts.filter(o => !q || norm(o).includes(q) || ed.gers.some(s => norm(s) === norm(o))), ed.gers); }
 $("#eGq").oninput = desenhaGer;
+function custoEd(){ const val = numBR($("#eVd").value), I = info(ed.v), n = I.espera != null ? Math.floor(I.espera/24) : 0;
+  $("#eVdP").textContent = isNaN(val) ? "Valor inválido" : val && n ? `${n} diária(s) agora = ${brl(n*val)}` : val ? "Ainda sem diária completa" : ""; }
+$("#eVd").oninput = custoEd;
 const togg = (arr, v) => { const i = arr.findIndex(x => norm(x) === norm(v)); i >= 0 ? arr.splice(i,1) : arr.push(v); };
 $("#eNeg").onclick = e => { const b = e.target.closest("[data-p]"); if (!b) return; togg(ed.negs, b.dataset.p); b.classList.toggle("on"); };
 $("#eGer").onclick = e => { const b = e.target.closest("[data-p]"); if (!b) return; togg(ed.gers, b.dataset.p); b.classList.toggle("on"); };
@@ -586,12 +598,13 @@ $("#eChg").onclick = async e => {
 $("#eNo").onclick = () => $("#mEd").classList.remove("open");
 $("#mEd").onclick = e => { if (e.target.id === "mEd") $("#mEd").classList.remove("open"); };
 $("#eOk").onclick = async () => {
-  const d = {placa:$("#ePl").value.trim().toUpperCase(), transp:$("#eTr").value.trim(), status:$("#eSt").value, negs:ed.negs, gers:ed.gers};
+  const vd = numBR($("#eVd").value); if (isNaN(vd)) return toast("Valor da diária inválido. Use só números, ex.: 350,00", true);
+  const d = {placa:$("#ePl").value.trim().toUpperCase(), transp:$("#eTr").value.trim(), status:$("#eSt").value, negs:ed.negs, gers:ed.gers, vd};
   $("#eOk").disabled = true;
   try {
     if (d.transp && $("#eCadTr") && $("#eCadTr").checked) { await api("saveCad", cred, "transp", {Transportadora:d.transp}, ""); D.listas.transp.push(d.transp); }
     if (d.placa && $("#eCadPl") && $("#eCadPl").checked) { const tp = ($("#eCadTp").value || "").trim().toUpperCase(); await api("saveCad", cred, "veic", {Placa:d.placa, Tipo:tp, Transportadora:d.transp}, ""); D.listas.veic.push([d.placa, tp, d.transp]); }
-    await api("editarViagem", cred, ed.v.v, d); Object.assign(ed.v, {pl:d.placa, tr:d.transp, st:d.status, negs:d.negs, gers:d.gers});
+    await api("editarViagem", cred, ed.v.v, d); Object.assign(ed.v, {pl:d.placa, tr:d.transp, st:d.status, negs:d.negs, gers:d.gers, vd:d.vd});
     const x = D.listas.veic.find(v => norm(v[0]) === norm(d.placa)); ed.v.tp = x ? x[1] : "";
     $("#mEd").classList.remove("open"); toast("Viagem atualizada"); render(); load(true); }
   catch(e){ toast(msg(e), true); } finally { $("#eOk").disabled = false; }
@@ -639,15 +652,23 @@ const cabImg = (tit, sub) => `<div style="display:flex;justify-content:space-bet
 /* veículos aguardando no cliente, com os mesmos filtros que estão na tela do painel; 1 linha por veículo */
 function htmlPainelImg(){ const t = Date.now();
   const ls = ultPainel.l.filter(v => v.I.ag.length).sort((a,b) => b.I.espera - a.I.espera);
-  const nd = h => Math.floor(h/24), cor = h => h >= 24 ? "#C00000" : h >= D.alertaH ? "#B26B00" : "#107C41";
+  const cor = h => h >= 24 ? "#C00000" : h >= D.alertaH ? "#B26B00" : "#107C41";
   const sub = `${fmt(t)} · ${ls.length} veículo(s) aguardando descarga${ultPainel.filtrado ? " · com os filtros do painel" : ""} · mais antigo primeiro`;
   if (!ls.length) return cabImg("VEÍCULOS AGUARDANDO DESCARGA", sub) + `<div class="box empty">Nenhum veículo aguardando descarga agora 👍</div>`;
   const nAm = ls.filter(v => v.I.espera >= D.alertaH && v.I.espera < 24).length, nVm = ls.filter(v => v.I.espera >= 24).length;
+  const tot = ls.reduce((a, v) => a + custoV(v).c, 0), semV = ls.filter(v => custoV(v).n && !v.vd).length;
+  const th = (x, l) => `<th${l ? ' style="text-align:left"' : ""}>${x}</th>`, nw = "white-space:nowrap";
   return cabImg("VEÍCULOS AGUARDANDO DESCARGA", sub)
-    + `<div class="box scroll"><table class="rt" style="min-width:1100px"><caption>${ls.length} veículo(s) · ${nAm} acima de ${D.alertaH}h · ${nVm} em diária (24h+)</caption><thead><tr><th>#</th><th style="text-align:left">VIAGEM</th><th style="text-align:left">PLACA</th><th style="text-align:left">TRANSPORTADORA</th><th style="text-align:left">CLIENTE</th><th style="text-align:left">NEGÓCIO</th><th style="text-align:left">GERENTE</th><th>CHEGADA</th><th>TEMPO NO CLIENTE</th><th>DIÁRIAS</th></tr></thead><tbody>`
-    + ls.map((v, i) => { const c = v.I.atual, h = v.I.espera;
-      return `<tr><td>${i+1}</td><td class="l" style="white-space:nowrap">${esc(v.v)}</td><td class="l" style="white-space:nowrap">${esc(v.pl || "–")}</td><td class="l">${esc(v.tr || "–")}</td><td class="l">${esc(c.cli)}</td><td class="l">${esc(v.negs[0] || c.neg || "–")}</td><td class="l">${esc(v.gers[0] || c.ger || "–")}</td><td style="white-space:nowrap">${fmt(c.chg)}</td><td style="white-space:nowrap;color:${cor(h)}">${dur(h)}</td><td class="${nd(h) ? "hot" : ""}">${nd(h) || ""}</td></tr>`; }).join("")
-    + `</tbody></table></div><div style="font-size:12px;color:#5B6472;margin-top:8px">Tempo desde a chegada no cliente · verde até ${D.alertaH}h · laranja acima de ${D.alertaH}h · vermelho 24h ou mais · diária = cada 24 horas completas</div>`;
+    + `<div class="box scroll"><table class="rt" style="min-width:1200px"><caption>${ls.length} veículo(s) · ${nAm} acima de ${D.alertaH}h · ${nVm} em diária (24h+)${tot ? " · custo de diárias " + brl(tot) : ""}</caption><thead><tr>`
+    + th("#") + th("VIAGEM", 1) + th("PLACA", 1) + th("TRANSPORTADORA", 1) + th("CLIENTE", 1) + th("NEGÓCIO", 1) + th("GERENTE", 1) + th("CHEGADA") + th("TEMPO NO CLIENTE") + th("DIÁRIAS") + th("VALOR DIÁRIA") + th("CUSTO")
+    + `</tr></thead><tbody>`
+    + ls.map((v, i) => { const c = v.I.atual, h = v.I.espera, k = custoV(v);
+      return `<tr><td>${i+1}</td><td class="l" style="${nw}">${esc(v.v)}</td><td class="l" style="${nw}">${esc(v.pl || "–")}</td><td class="l">${esc(v.tr || "–")}</td><td class="l">${esc(c.cli)}</td>`
+        + `<td class="l">${esc(v.negs.length ? negsTxt(v) : c.neg || "–")}</td><td class="l">${esc(v.gers.length ? gersTxt(v) : c.ger || "–")}</td><td style="${nw}">${fmt(c.chg)}</td>`
+        + `<td style="${nw};color:${cor(h)}">${dur(h)}</td><td class="${k.n ? "hot" : ""}">${k.n || ""}</td><td style="${nw}">${v.vd ? brl(v.vd) : ""}</td>`
+        + `<td class="${k.c ? "hot" : ""}" style="${nw}">${k.c ? brl(k.c) : k.n ? "sem valor" : ""}</td></tr>`; }).join("")
+    + (tot ? `<tr class="tot"><td class="l" colspan="11" style="color:#fff;font-weight:700">Total de diárias</td><td style="${nw}">${brl(tot)}</td></tr>` : "")
+    + `</tbody></table></div><div style="font-size:12px;color:#5B6472;margin-top:8px">Tempo desde a chegada no cliente · verde até ${D.alertaH}h · laranja acima de ${D.alertaH}h · vermelho 24h ou mais · diária = cada 24 horas completas · custo = diárias × valor da diária${semV ? ` · ${semV} veículo(s) em diária sem valor informado` : ""}</div>`;
 }
 function htmlResumoImg(){ const R = resumoDados();
   return cabImg("PENDENTES DE DESCARGA", `${fmt(Date.now())} · ${R.nv} veículo(s) aguardando · cada veículo conta 1 vez (negócio e gerente de maior peso da carga)`)
@@ -656,7 +677,7 @@ function htmlResumoImg(){ const R = resumoDados();
 async function gerarImagem(tipo){
   if (!h2c) h2c = carregaJs("lib/html2canvas.min.js").catch(e => { h2c = null; throw new Error("Não consegui carregar o gerador de imagem"); });
   await h2c; const cap = $("#capRes");
-  cap.style.width = tipo === "painel" ? "1280px" : "940px";
+  cap.style.width = tipo === "painel" ? "1400px" : "940px";
   cap.innerHTML = tipo === "painel" ? htmlPainelImg() : htmlResumoImg();
   cap.querySelectorAll(".scroll").forEach(e => e.style.overflow = "visible");
   const cv = await html2canvas(cap, {scale:2, backgroundColor:"#EEF1F4", logging:false});
@@ -770,7 +791,7 @@ $("#hRes").onclick = async e => { const b = e.target.closest("[data-desarq]"); i
 $("#eBaixar").onclick = async () => { const b = $("#eBaixar"); b.disabled = true; b.textContent = "Gerando…";
   try { const rows = await api("getExport", cred, {de:new Date($("#eDe").value + "T00:00").getTime(), ate:new Date($("#eAte").value + "T00:00").getTime(), andamento:$("#eAnd").checked});
     if (!rows.length) return toast("Nada encontrado nesse período", true);
-    const cab = ["Viagem","Placa","Tipo veículo","Transportadora","Operador","Negócios","Gerentes","Status","NF primeira","NF última","Início real","Seq cliente","Cliente","Negócio (cliente)","Gerente (cliente)","Qtd NFs","Peso líquido","Chegada","Saída","Horas no cliente","Diárias","Chegada por","Saída por","Obs","Finalizada em"];
+    const cab = ["Viagem","Placa","Tipo veículo","Transportadora","Operador","Negócios","Gerentes","Status","NF primeira","NF última","Início real","Seq cliente","Cliente","Negócio (cliente)","Gerente (cliente)","Qtd NFs","Peso líquido","Chegada","Saída","Horas no cliente","Diárias","Chegada por","Saída por","Obs","Finalizada em","Valor diária (R$)","Custo diárias (R$)"];
     if (IS_LOCAL) { const ser = ExcelBackend._interno.ser;
       const linhas = rows.map(r => r.map((v,i) => [10,17,18,24].includes(i) ? ser(v) : (i === 19 && v !== "" ? Math.round(v*100)/100 : v)));
       const nome = await api("exportarParaAba", "Exportação", cab, linhas); return toast(`${rows.length} linhas exportadas na aba "${nome}"`); }
@@ -812,7 +833,7 @@ const Demo = (() => {
       if (v.cls.every(y => y.sai)) { vs.splice(vs.indexOf(v), 1); hist.unshift(v); return w({finalizada:true}); }
       v.st = v.cls.some(y => y.chg && !y.sai) ? "Aguardando descarga" : "Em rota";
       return w({finalizada:false, chg:cl.chg, sai:cl.sai, chgPor:cl.chgPor, saiPor:cl.saiPor, obs:cl.obs}); },
-    editarViagem(c, v, d){ Object.assign(vs.find(x => x.v === v), {pl:d.placa, tr:d.transp, st:d.status, negs:d.negs, gers:d.gers}); return w(true); },
+    editarViagem(c, v, d){ Object.assign(vs.find(x => x.v === v), {pl:d.placa, tr:d.transp, st:d.status, negs:d.negs, gers:d.gers, vd:d.vd}); return w(true); },
     importarBase: (c, ts) => w({novas:ts.filter(t => !vs.some(v => v.v === t.viagem)).length, atualizadas:ts.filter(t => vs.some(v => v.v === t.viagem)).length, jaFinalizadas:0, clientesNovos:5, pend:{ger:2, neg:1, placa:3}}),
     listCad: (c, t, q) => { const all = cads[t].filter(r => !q || r.join(" ").toUpperCase().includes(q.toUpperCase())); return w({total:cads[t].length, achados:all.length, rows:all}); },
     saveCad: (c, t, o, ant) => { const row = Object.values(o), i = cads[t].findIndex(r => r[0] === (ant || row[0])); if (i >= 0) cads[t][i] = row; else cads[t].push(row);

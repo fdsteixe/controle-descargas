@@ -26,7 +26,8 @@ const ExcelBackend = (() => {
     tSupervisorGerente:{aba:"Cad_Supervisores",    cols:["Supervisor","Gerente"]},
     tItens:            {aba:"Cad_Itens",           cols:["Cd Item","Descrição","Negócio"]},
     tEquipe:           {aba:"Equipe",              cols:["Nome","PIN","Perfil"]},
-    tConfig:           {aba:"Config",              cols:["Parâmetro","Valor"]}
+    tConfig:           {aba:"Config",              cols:["Parâmetro","Valor"]},
+    tDiarias:          {aba:"Diarias",             cols:["Viagem","Valor diária","Atualizado por","Atualizado em"], dt:[3]}
   };
   const CAD = {veic:"tVeiculos", transp:"tTransportadoras", ger:"tGerentes", neg:"tNegocios", status:"tStatus", sup:"tSupervisorGerente", item:"tItens", eq:"tEquipe"};
   const ADM = new Set(["eq"]);   // só a Equipe é exclusiva do administrador
@@ -261,8 +262,9 @@ const ExcelBackend = (() => {
     async getData(cred){
       return run(async ctx => {
         await garantir(ctx);
-        const L = await ler(ctx, ["tEquipe","tViagens","tClientes","tConfig","tStatus","tTransportadoras","tNegocios","tGerentes","tVeiculos"]);
+        const L = await ler(ctx, ["tEquipe","tViagens","tClientes","tConfig","tStatus","tTransportadoras","tNegocios","tGerentes","tVeiculos","tDiarias"]);
         const u = usuario(L.tEquipe, cred), cfg = cfgDe(L.tConfig), {lista:vs} = montar(L.tViagens, L.tClientes);
+        const vd = {}; L.tDiarias.forEach(x => { vd[S(x.r[0])] = Nu(x.r[1]); }); vs.forEach(v => { v.vd = vd[v.v] || 0; });
         const c0 = x => S(x.r[0]);
         const veic = juntar(L.tVeiculos, await baseDe(ctx, "veic"), 3), transp = juntar(L.tTransportadoras, await baseDe(ctx, "transp"), 1), ger = juntar(L.tGerentes, await baseDe(ctx, "ger"), 3);
         return {eu:u.nome, admin:u.admin, visitante:u.visitante, agora:Date.now(), alertaH:cfg.alertaH, ultImp:cfg.ultImp,
@@ -340,7 +342,7 @@ const ExcelBackend = (() => {
     },
     async editarViagem(cred, viagem, x){
       return run(async ctx => {
-        const L = await ler(ctx, ["tEquipe","tViagens","tClientes","tVeiculos"]); operador(L.tEquipe, cred);
+        const L = await ler(ctx, ["tEquipe","tViagens","tClientes","tVeiculos","tDiarias"]), u = operador(L.tEquipe, cred);
         const {m} = montar(L.tViagens, L.tClientes), v = m[String(viagem)];
         if (!v || v.fim) throw new Error("Viagem não encontrada (pode ter sido finalizada). Atualize a tela.");
         if ("placa" in x) { v.pl = T(String(x.placa || "").toUpperCase(), 12); const vi = L.tVeiculos.find(r => N(r.r[0]) === N(v.pl)); v.tp = vi ? S(vi.r[1]) : ""; }
@@ -350,6 +352,8 @@ const ExcelBackend = (() => {
         if ("gers" in x) v.gers = uniq((x.gers || []).map(y => T(y, 80)));
         por(ctx, "tViagens", v._i, 5, [v.negs.join(" / "), v.gers.join(" / ")]);
         if ("status" in x && x.status !== v.st) por(ctx, "tViagens", v._i, 7, [T(x.status, 40), "Sim"]);
+        if ("vd" in x) { const val = Math.max(0, Math.round(Nu(x.vd)*100)/100), lin = [v.v, val || "", u.nome, ser(Date.now())], ex = L.tDiarias.find(r => S(r.r[0]) === v.v);
+          if (ex) por(ctx, "tDiarias", ex.i, 0, lin); else if (val) anexarQ(ctx, "tDiarias", [lin], L._inf.tDiarias); }
         await ctx.sync(); return true;
       });
     },
@@ -411,14 +415,15 @@ const ExcelBackend = (() => {
     },
     async getExport(cred, o){
       return run(async ctx => {
-        const L = await ler(ctx, ["tEquipe"]); admin(L.tEquipe, cred);
+        const L = await ler(ctx, ["tEquipe","tDiarias"]); admin(L.tEquipe, cred);
+        const vd = {}; L.tDiarias.forEach(x => { vd[S(x.r[0])] = Nu(x.r[1]); });
         const de = Number(o.de), ate = Number(o.ate) + 864e5 - 1, out = [];
         const hv = await lerGrande(ctx, "tHistViagens"), hc = await lerGrande(ctx, "tHistClientes");
         let vs = montar(hv, hc).lista.filter(v => v.fim >= de && v.fim <= ate);
         if (o.andamento) { const A = await ler(ctx, ["tViagens","tClientes"]); vs = vs.concat(montar(A.tViagens, A.tClientes).lista.filter(v => !v.fim)); }
         vs.forEach(v => v.cls.forEach(c => out.push([v.v, v.pl, v.tp, v.tr, v.op, v.negs.join(" / "), v.gers.join(" / "), v.st, v.nf1, v.nf2, v.ini,
           c.sq, c.cli, c.neg, c.ger, c.nfs, c.kg, c.chg, c.sai, c.chg && c.sai ? (c.sai - c.chg)/36e5 : "", c.chg && c.sai ? Math.floor((c.sai - c.chg)/864e5) : "",
-          c.chgPor, c.saiPor, c.obs, v.fim || ""])));
+          c.chgPor, c.saiPor, c.obs, v.fim || "", vd[v.v] || "", vd[v.v] && c.chg && c.sai ? Math.floor((c.sai - c.chg)/864e5)*vd[v.v] : ""])));
         return out;
       });
     },

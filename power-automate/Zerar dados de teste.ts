@@ -1,6 +1,6 @@
 /**
  * Zerar dados de teste — Controle de Descargas (planilha-banco do suplemento)
- * Apaga as viagens (em andamento e histórico) e a data da última importação,
+ * Apaga as viagens (em andamento e histórico), os valores de diária e a data da última importação,
  * para entregar a planilha do zero para a equipe.
  * NÃO mexe em: Cad_Status, Equipe, Cad_Supervisores, Cad_Itens, ESTRUTURA COMERCIAL,
  * BASE ITENS, BASE VEÍCULOS e no alerta de horas.
@@ -13,7 +13,7 @@
 const APAGAR_CADASTROS = false;
 
 function main(workbook: ExcelScript.Workbook): string {
-  const viagens = ["tViagens", "tClientes", "tHistViagens", "tHistClientes"];
+  const viagens = ["tViagens", "tClientes", "tHistViagens", "tHistClientes", "tDiarias"];
   const cadastros = ["tVeiculos", "tTransportadoras", "tGerentes", "tNegocios"];
   const alvo = APAGAR_CADASTROS ? viagens.concat(cadastros) : viagens;
   const feito: string[] = [];

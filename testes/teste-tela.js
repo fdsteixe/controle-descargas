@@ -45,7 +45,7 @@ const srv = http.createServer((q, r) => { const f = path.join(raiz, decodeURICom
   // editar
   await pg.click(`#pList .vc[data-v="${multi}"] [data-ed]`); await pg.waitForSelector("#mEd.open"); await pg.screenshot({path:out + "/08-editar.png", fullPage:true});
   await pg.click('#eNeg [data-p="IN NATURA"]'); await pg.fill("#eGq", "BRUNO EYMARD"); await pg.waitForTimeout(100);
-  await pg.click('#eGer [data-p="BRUNO EYMARD COIMBRA AZEVEDO"]'); await pg.click("#eOk");
+  await pg.click('#eGer [data-p="BRUNO EYMARD COIMBRA AZEVEDO"]'); await pg.fill("#eVd", "350,00"); await pg.click("#eOk");
   await pg.waitForFunction(() => /Viagem atualizada/.test(document.querySelector("#toast").textContent)); await pg.waitForTimeout(400);
   // filtros pendência
   await pg.click("#pPend"); await pg.waitForTimeout(200); await pg.screenshot({path:out + "/09-pendencias.png"});

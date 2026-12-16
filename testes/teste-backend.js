@@ -94,6 +94,9 @@ const espera = async (p, re) => { try { await p; } catch(e) { assert.match(e.mes
   await B.registrar(cred, k2, {chegada: agora - 1*36e5}, "");
   D = await B.getData(cred); v = D.viagens.find(x => x.v === vx.v);
   assert.strictEqual(v.st, "Retido"); assert.deepStrictEqual(v.negs, ["IN NATURA","ALIM. PREP."]); assert.strictEqual(v.pl, "ABC1D23"); passo("edição: status manual 'Retido' não é trocado pelo automático; negócios múltiplos gravados");
+  await B.editarViagem(cred, vx.v, {status:"Retido", vd:350.5}); D = await B.getData(cred); assert.strictEqual(D.viagens.find(x => x.v === vx.v).vd, 350.5);
+  await B.editarViagem(cred, vx.v, {status:"Retido", vd:400}); D = await B.getData(cred); assert.strictEqual(D.viagens.find(x => x.v === vx.v).vd, 400);
+  passo("valor da diária gravado na tabela tDiarias e atualizado na 2ª edição");
   // reimportação não sobrescreve campos editados
   const r2 = await B.importarBase(cred, G.ts, G.info); assert.strictEqual(r2.novas, 0); assert.strictEqual(r2.atualizadas, G.ts.length);
   D = await B.getData(cred); v = D.viagens.find(x => x.v === vx.v);
