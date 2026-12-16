@@ -1,4 +1,5 @@
 declare namespace ExcelScript {
+  enum SheetVisibility { visible = "Visible", hidden = "Hidden", veryHidden = "VeryHidden" }
   enum ConditionalFormatType { cellValue = "CellValue", custom = "Custom" }
   enum ConditionalCellValueOperator { between = "Between", greaterThanOrEqual = "GreaterThanOrEqual" }
   interface ConditionalRangeFont { setColor(c: string): void; }
@@ -13,7 +14,7 @@ declare namespace ExcelScript {
   interface Range { setValue(v: string | number): void; setFormula(f: string): void; getOffsetRange(r: number, c: number): Range; getDataValidation(): DataValidation;
     addConditionalFormat(t: ConditionalFormatType): ConditionalFormat; select(): void; getEntireColumn(): Range; clearAllConditionalFormats(): void; }
   interface RangeFormat { setRowHeight(h: number): void; }
-  interface Worksheet { delete(): void; getName(): string; getUsedRange(): Range | undefined; }
+  interface Worksheet { delete(): void; getName(): string; getUsedRange(valuesOnly?: boolean): Range | undefined; setVisibility(v: SheetVisibility): void; activate(): void; }
   interface Table { deleteRowsAt(i: number, n?: number): void; setPredefinedTableStyle(s: string): void; getAutoFilter(): AutoFilter; }
   interface AutoFilter { clearCriteria(): void; }
   interface Slicer { setLeft(n: number): void; setTop(n: number): void; setWidth(n: number): void; setHeight(n: number): void; setCaption(s: string): void; clearFilters(): void; }
