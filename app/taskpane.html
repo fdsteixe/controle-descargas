@@ -659,15 +659,15 @@ function htmlPainelImg(){ const t = Date.now();
   const tot = ls.reduce((a, v) => a + custoV(v).c, 0), semV = ls.filter(v => custoV(v).n && !v.vd).length;
   const th = (x, l) => `<th${l ? ' style="text-align:left"' : ""}>${x}</th>`, nw = "white-space:nowrap";
   return cabImg("VEÍCULOS AGUARDANDO DESCARGA", sub)
-    + `<div class="box scroll"><table class="rt" style="min-width:1200px"><caption>${ls.length} veículo(s) · ${nAm} acima de ${D.alertaH}h · ${nVm} em diária (24h+)${tot ? " · custo de diárias " + brl(tot) : ""}</caption><thead><tr>`
-    + th("#") + th("VIAGEM", 1) + th("PLACA", 1) + th("TRANSPORTADORA", 1) + th("CLIENTE", 1) + th("NEGÓCIO", 1) + th("GERENTE", 1) + th("CHEGADA") + th("TEMPO NO CLIENTE") + th("DIÁRIAS") + th("VALOR DIÁRIA") + th("CUSTO")
+    + `<div class="box scroll"><table class="rt" style="min-width:1200px"><caption>${ls.length} veículo(s) · ${nAm} acima de ${D.alertaH}h · ${nVm} em diária (24h+)${tot ? " · custo total " + brl(tot) : ""}</caption><thead><tr>`
+    + th("#") + th("VIAGEM", 1) + th("PLACA", 1) + th("TRANSPORTADORA", 1) + th("CLIENTE", 1) + th("NEGÓCIO", 1) + th("GERENTE", 1) + th("CHEGADA") + th("TEMPO NO CLIENTE") + th("DIÁRIAS") + th("CUSTO")
     + `</tr></thead><tbody>`
     + ls.map((v, i) => { const c = v.I.atual, h = v.I.espera, k = custoV(v);
       return `<tr><td>${i+1}</td><td class="l" style="${nw}">${esc(v.v)}</td><td class="l" style="${nw}">${esc(v.pl || "–")}</td><td class="l">${esc(v.tr || "–")}</td><td class="l">${esc(c.cli)}</td>`
         + `<td class="l">${esc(v.negs.length ? negsTxt(v) : c.neg || "–")}</td><td class="l">${esc(v.gers.length ? gersTxt(v) : c.ger || "–")}</td><td style="${nw}">${fmt(c.chg)}</td>`
-        + `<td style="${nw};color:${cor(h)}">${dur(h)}</td><td class="${k.n ? "hot" : ""}">${k.n || ""}</td><td style="${nw}">${v.vd ? brl(v.vd) : ""}</td>`
+        + `<td style="${nw};color:${cor(h)}">${dur(h)}</td><td class="${k.n ? "hot" : ""}">${k.n || ""}</td>`
         + `<td class="${k.c ? "hot" : ""}" style="${nw}">${k.c ? brl(k.c) : k.n ? "sem valor" : ""}</td></tr>`; }).join("")
-    + (tot ? `<tr class="tot"><td class="l" colspan="11" style="color:#fff;font-weight:700">Total de diárias</td><td style="${nw}">${brl(tot)}</td></tr>` : "")
+    + (tot ? `<tr class="tot"><td class="l" colspan="10" style="color:#fff;font-weight:700">Custo total dos dias parados</td><td style="${nw}">${brl(tot)}</td></tr>` : "")
     + `</tbody></table></div><div style="font-size:12px;color:#5B6472;margin-top:8px">Tempo desde a chegada no cliente · verde até ${D.alertaH}h · laranja acima de ${D.alertaH}h · vermelho 24h ou mais · diária = cada 24 horas completas · custo = diárias × valor da diária${semV ? ` · ${semV} veículo(s) em diária sem valor informado` : ""}</div>`;
 }
 function htmlResumoImg(){ const R = resumoDados();
@@ -781,8 +781,9 @@ $("#kArq").onchange = async e => { const f = e.target.files[0]; if (!f) return; 
 (function(){ const d = new Date(), p = n => String(n).padStart(2,"0"); $("#eDe").value = `${d.getFullYear()}-${p(d.getMonth()+1)}-01`; $("#eAte").value = `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; })();
 async function buscaHist(){ if (!cred) return; $("#hRes").innerHTML = `<p class="sm">Carregando…</p>`;
   try { const r = await api("getHistorico", cred, $("#hQ").value);
-    $("#hRes").innerHTML = r.length ? `<table style="min-width:620px"><thead><tr><th>Viagem</th><th>Placa</th><th>Transportadora</th><th>Gerente</th><th>Clientes</th><th>Início</th><th>Finalizada</th><th></th></tr></thead><tbody>
-      ${r.map(x => `<tr><td><b>${esc(x.v)}</b></td><td>${esc(x.pl)}</td><td>${esc(x.tr)}</td><td class="sm">${esc(x.gers)}</td><td>${x.cls}</td><td class="sm">${esc(x.ini)}</td><td class="sm">${esc(x.fim)}</td>
+    $("#hRes").innerHTML = r.length ? `<table style="min-width:980px"><thead><tr><th>Viagem</th><th>Placa</th><th>Transportadora</th><th>Gerente</th><th>Clientes</th><th>Início</th><th>Chegada no cliente</th><th>Finalizada</th><th>Diárias</th><th>Valor diária</th><th>Custo total</th><th></th></tr></thead><tbody>
+      ${r.map(x => `<tr><td><b>${esc(x.v)}</b></td><td>${esc(x.pl)}</td><td>${esc(x.tr)}</td><td class="sm">${esc(x.gers)}</td><td>${x.cls}</td><td class="sm">${esc(x.ini)}</td><td class="sm">${esc(x.chg || "–")}</td><td class="sm">${esc(x.fim)}</td>
+      <td>${x.dias || "–"}</td><td style="white-space:nowrap">${x.vd ? brl(x.vd) : "–"}</td><td style="white-space:nowrap;font-weight:700;color:${x.dias && x.vd ? "#B4362F" : "inherit"}">${x.dias && x.vd ? brl(x.dias*x.vd) : x.dias ? "sem valor" : "–"}</td>
       <td><button class="btn gh" data-desarq="${esc(x.v)}" style="padding:6px 10px">Reabrir</button></td></tr>`).join("")}</tbody></table>` : `<p class="sm">Nenhuma viagem no histórico${$("#hQ").value ? " com essa busca" : ""}.</p>`; }
   catch(e){ $("#hRes").innerHTML = `<p class="sm">${esc(msg(e))}</p>`; } }
 $("#hBus").onclick = buscaHist; $("#hQ").onkeydown = e => { if (e.key === "Enter") buscaHist(); };
@@ -840,7 +841,7 @@ const Demo = (() => {
       if (t === "transp" && !listas.transp.includes(row[0])) listas.transp.push(row[0]); if (t === "veic") { listas.veic.push(row); const v = vs.find(x => x.pl === row[0]); if (v) v.tp = row[1]; } return w(true); },
     delCad: (c, t, k) => { cads[t] = cads[t].filter(r => r[0] !== k); return w(true); },
     importCad: (c, t, rs) => { cads[t] = rs.map(o => Object.values(o)); return w({linhas:rs.length}); },
-    getHistorico: () => w(hist.map(v => ({v:v.v, pl:v.pl, tr:v.tr, gers:v.gers.join(" / "), cls:v.cls.length, ini:fmt(v.ini), fim:fmt(Date.now())})).concat([{v:"34700001", pl:"ABC1D23", tr:"WDR Log", gers:"Max Souza", cls:3, ini:"05/12 06:10", fim:"06/12 15:40"}])),
+    getHistorico: () => w(hist.map(v => ({v:v.v, pl:v.pl, tr:v.tr, gers:v.gers.join(" / "), cls:v.cls.length, ini:fmt(v.ini), fim:fmt(Date.now()), chg:fmt(v.cls[0].chg), dias:1, vd:v.vd || 0})).concat([{v:"34700001", pl:"ABC1D23", tr:"WDR Log", gers:"Max Souza", cls:3, ini:"05/12 06:10", fim:"06/12 15:40"}])),
     desarquivar: (c, v) => { const i = hist.findIndex(x => x.v === v); if (i >= 0) { const x = hist.splice(i,1)[0]; x.cls[x.cls.length-1].sai = null; vs.push(x); } return w(true); },
     getExport: () => w([]), saveConfig: () => w(true)
   };

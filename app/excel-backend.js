@@ -199,6 +199,7 @@ const ExcelBackend = (() => {
       w.getRange("A1:" + end + "1").values = [sc.cols];
       const t = w.tables.add("A1:" + end + "1", true); t.name = n; t.style = "TableStyleMedium2";
       w.getRange("A1:" + end2).format.columnWidth = 105;
+      if (n === "tDiarias") w.visibility = "Hidden";   // aba de apoio: fica oculta, só a aba Painel fica à vista
       await ctx.sync();
     }
     pronto = true;
@@ -388,11 +389,14 @@ const ExcelBackend = (() => {
     },
     async getHistorico(cred, q){
       return run(async ctx => {
-        const L = await ler(ctx, ["tEquipe"]); operador(L.tEquipe, cred);
+        const L = await ler(ctx, ["tEquipe","tDiarias"]); operador(L.tEquipe, cred);
+        const vd = {}; L.tDiarias.forEach(x => { vd[S(x.r[0])] = Nu(x.r[1]); });
         const hv = await lerGrande(ctx, "tHistViagens"), hc = await lerGrande(ctx, "tHistClientes");
         const {lista:vs0} = montar(hv, hc), qq = N(q);
         let vs = vs0; if (qq) vs = vs.filter(v => [v.v, v.pl, v.tr, v.cls.map(c => c.cli).join(" ")].some(x => N(x).includes(qq)));
-        return vs.sort((a, b) => (b.fim || 0) - (a.fim || 0)).slice(0, 80).map(v => ({v:v.v, pl:v.pl, tr:v.tr, negs:v.negs.join(" / "), gers:v.gers.join(" / "), cls:v.cls.length, ini:f2(v.ini), fim:f2(v.fim)}));
+        return vs.sort((a, b) => (b.fim || 0) - (a.fim || 0)).slice(0, 80).map(v => ({v:v.v, pl:v.pl, tr:v.tr, negs:v.negs.join(" / "), gers:v.gers.join(" / "), cls:v.cls.length, ini:f2(v.ini), fim:f2(v.fim),
+          chg:f2(v.cls.filter(c => c.chg).map(c => c.chg).sort((x, y) => x - y)[0]),
+          dias:v.cls.reduce((a, c) => a + (c.chg && c.sai ? Math.floor((c.sai - c.chg)/864e5) : 0), 0), vd:vd[v.v] || 0}));
       });
     },
     async desarquivar(cred, viagem){

@@ -109,7 +109,7 @@ const espera = async (p, re) => { try { await p; } catch(e) { assert.match(e.mes
   for (const c of v.cls.filter(c => !c.sai)) fin = await B.registrar(cred, c.k, {saida: agora}, "");
   assert.strictEqual(fin.finalizada, true);
   D = await B.getData(cred); assert.ok(!D.viagens.some(x => x.v === vx.v)); assert.strictEqual(D.viagens.length, G.ts.length - 1); passo("saída do último cliente → viagem sai do painel");
-  let H = await B.getHistorico(cred, vx.v); assert.strictEqual(H.length, 1); assert.strictEqual(H[0].cls, vx.cls.length); passo("viagem aparece no histórico (busca pela viagem)");
+  let H = await B.getHistorico(cred, vx.v); assert.strictEqual(H.length, 1); assert.strictEqual(H[0].cls, vx.cls.length); assert.strictEqual(H[0].vd, 400); assert.ok(H[0].chg); assert.strictEqual(typeof H[0].dias, "number"); passo("viagem aparece no histórico (busca pela viagem), com chegada, valor da diária e diárias");
   H = await B.getHistorico(cred, vx.cls[0].cli.slice(0, 8)); assert.ok(H.some(h => h.v === vx.v)); passo("histórico: busca pelo cliente");
   const r3 = await B.importarBase(cred, G.ts, G.info); assert.strictEqual(r3.jaFinalizadas, 1); D = await B.getData(cred); assert.ok(!D.viagens.some(x => x.v === vx.v)); passo("reimportação: viagem finalizada NÃO volta");
   const ex = await B.getExport(cred, {de: agora - 864e5, ate: agora, andamento:false}); assert.strictEqual(ex.length, vx.cls.length); assert.ok(ex[0][19] > 0); passo(`exportação: ${ex.length} linhas, horas no cliente ${ex[0][19].toFixed(2)}`);
