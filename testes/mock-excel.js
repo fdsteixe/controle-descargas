@@ -24,7 +24,9 @@ function criarExcel(abasBase, tabelas){
     t.api = {
       get name(){ return t.name; }, set name(n){ delete wb.tabs[t.name]; t.name = n; wb.tabs[n] = t; }, set style(s){ t.style = s; },
       getDataBodyRange: () => new Rg(t, 0, 0, null, null),
-      columns:{getItem: n => { const j = t.cols.indexOf(n); if (j < 0) throw erro("ItemNotFound","coluna " + n); return {getDataBodyRange: () => new Rg(t, 0, j, null, 1)}; }},
+      getHeaderRowRange: () => ({ load(){ return this; }, get values(){ return [t.cols.slice()]; } }),
+      columns:{ add(_, __, nome){ ops++; t.cols.push(nome || "Coluna" + (t.cols.length + 1)); t.rows.forEach(r => r.push("")); },
+        getItem: n => { const j = t.cols.indexOf(n); if (j < 0) throw erro("ItemNotFound","coluna " + n); return {getDataBodyRange: () => new Rg(t, 0, j, null, 1)}; }},
       rows:{ add(_, vals){ ops++; vals.forEach(r => { if (r.length !== t.cols.length) throw erro("InvalidArgument","rows.add largura"); t.rows.push(r.map(x => typeof x === "string" && /^'/.test(x) ? x.slice(1) : x)); }); },
         getItemAt: i => ({ delete(){ ops++; if (!t.rows[i]) throw erro("InvalidArgument","getItemAt " + i); if (t.rows.length === 1) throw erro("InvalidOperation","apagar última linha"); t.rows.splice(i, 1); },
           getRange: () => new Rg(t, i, 0, 1, null) }) }

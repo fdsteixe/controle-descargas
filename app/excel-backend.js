@@ -13,10 +13,12 @@ const ExcelBackend = (() => {
     "NF primeira","NF última","Qtd NFs","Peso líquido","Início real","Atualizado em","Finalizada em"];
   const CC = ["Chave","Viagem","Seq","Cliente","Negócio","Gerente","Supervisor","Item principal","Qtd NFs","Peso líquido",
     "Chegada","Saída","Chegada por","Saída por","Obs"];
+  /* o histórico tem 3 colunas a mais no fim (calculadas ao finalizar a viagem) */
+  const HVX = ["Chegada no cliente","Valor diária","Custo total"], HVC = VC.concat(HVX);
   const SCH = {
     tViagens:          {aba:"Viagens",             cols:VC, dt:[13,14,15]},
     tClientes:         {aba:"Clientes",            cols:CC, dt:[10,11]},
-    tHistViagens:      {aba:"Hist_Viagens",        cols:VC, dt:[13,14,15]},
+    tHistViagens:      {aba:"Hist_Viagens",        cols:HVC, dt:[13,14,15,16]},
     tHistClientes:     {aba:"Hist_Clientes",       cols:CC, dt:[10,11]},
     tVeiculos:         {aba:"Cad_Veiculos",        cols:["Placa","Tipo","Transportadora"]},
     tTransportadoras:  {aba:"Cad_Transportadoras", cols:["Transportadora"]},
@@ -59,6 +61,11 @@ const ExcelBackend = (() => {
     nf1:S(r[9]), nf2:S(r[10]), nfs:Nu(r[11]), kg:Nu(r[12]), ini:dms(r[13]), atu:dms(r[14]), fim:dms(r[15])});
   const vLinha = v => [v.v, v.pl || "", v.tp || "", v.tr || "", v.op || "", (v.negs || []).join(" / "), (v.gers || []).join(" / "), v.st || "", v.stManual ? "Sim" : "",
     v.nf1 || "", v.nf2 || "", v.nfs || 0, v.kg || 0, ser(v.ini), ser(v.atu), ser(v.fim)];
+  /** colunas extras do histórico: 1ª chegada, valor da diária e custo total (diárias de cada cliente × valor) */
+  const extraH = (v, vd) => { const chs = v.cls.filter(c => c.chg).map(c => c.chg).sort((a, b) => a - b);
+    const dias = v.cls.reduce((a, c) => a + (c.chg && c.sai ? Math.floor((c.sai - c.chg)/864e5) : 0), 0);
+    return [ser(chs[0]), vd || "", vd && dias ? Math.round(dias*vd*100)/100 : ""]; };
+  const mapaVd = rows => { const m = {}; rows.forEach(x => { m[S(x.r[0])] = Nu(x.r[1]); }); return m; };
   const cDe = r => ({k:S(r[0]), vg:S(r[1]), sq:Nu(r[2]), cli:S(r[3]), neg:S(r[4]), ger:S(r[5]), sup:S(r[6]), item:S(r[7]), nfs:Nu(r[8]), kg:Nu(r[9]),
     chg:dms(r[10]), sai:dms(r[11]), chgPor:S(r[12]), saiPor:S(r[13]), obs:S(r[14])});
   const cLinha = c => [c.k, c.vg, c.sq || 0, c.cli || "", c.neg || "", c.ger || "", c.sup || "", c.item || "", c.nfs || 0, c.kg || 0,
@@ -202,7 +209,19 @@ const ExcelBackend = (() => {
       if (n === "tDiarias") w.visibility = "Hidden";   // aba de apoio: fica oculta, só a aba Painel fica à vista
       await ctx.sync();
     }
+    await migrarHist(ctx);
     pronto = true;
+  }
+  /** planilhas antigas: acrescenta as colunas novas no fim de tHistViagens e preenche as viagens que já estão lá */
+  async function migrarHist(ctx){
+    const t = tab(ctx, "tHistViagens"), h = t.getHeaderRowRange(); h.load("values"); await ctx.sync();
+    const tem = h.values[0].map(x => S(x)), falta = HVX.filter(c => !tem.includes(c));
+    if (!falta.length) return;
+    if (tem.length + falta.length !== HVC.length) throw new Error("A tabela do histórico (aba Hist_Viagens) está com colunas diferentes do esperado. Não mexa nas colunas dela.");
+    falta.forEach(c => t.columns.add(null, null, c)); await ctx.sync();
+    const hv = await lerGrande(ctx, "tHistViagens"), hc = await lerGrande(ctx, "tHistClientes"), L = await ler(ctx, ["tDiarias"]), vd = mapaVd(L.tDiarias);
+    const {lista} = montar(hv, hc);
+    for (let s = 0; s < lista.length; s += 500) { lista.slice(s, s + 500).forEach(v => por(ctx, "tHistViagens", v._i, 16, extraH(v, vd[v.v]))); await ctx.sync(); }
   }
   async function tabelasExistem(ctx){ const ts = ctx.workbook.tables; ts.load("items/name"); await ctx.sync(); return new Set(ts.items.map(t => t.name)); }
   const run = fn => Excel.run(async ctx => { try { return await fn(ctx); } catch(e) {
@@ -360,7 +379,7 @@ const ExcelBackend = (() => {
     },
     async registrar(cred, chave, h, obs){
       return run(async ctx => {
-        const L = await ler(ctx, ["tEquipe","tViagens","tClientes"], ["tHistViagens","tHistClientes"]), u = operador(L.tEquipe, cred);
+        const L = await ler(ctx, ["tEquipe","tViagens","tClientes","tDiarias"], ["tHistViagens","tHistClientes"]), u = operador(L.tEquipe, cred);
         const {lista:vs} = montar(L.tViagens, L.tClientes);
         const v = vs.find(y => !y.fim && y.cls.some(c => c.k === chave)); if (!v) throw new Error("Cliente não encontrado (a viagem pode ter sido finalizada). Atualize a tela.");
         const c = v.cls.find(y => y.k === chave), agora = Date.now();
@@ -374,7 +393,7 @@ const ExcelBackend = (() => {
         const o = T(obs, 200); if (o) c.obs = T((c.obs ? c.obs + " | " : "") + u.nome + ": " + o, 600);
         if (v.cls.every(y => y.sai)) {
           v.st = "Finalizada"; v.fim = agora;
-          anexarQ(ctx, "tHistViagens", [vLinha(v)], L._inf.tHistViagens);
+          anexarQ(ctx, "tHistViagens", [vLinha(v).concat(extraH(v, mapaVd(L.tDiarias)[v.v]))], L._inf.tHistViagens);
           anexarQ(ctx, "tHistClientes", v.cls.map(cLinha), L._inf.tHistClientes);
           apagar(ctx, "tClientes", v.cls.map(y => y._i), L._inf.tClientes.cnt);
           apagar(ctx, "tViagens", [v._i], L._inf.tViagens.cnt);
