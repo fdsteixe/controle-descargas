@@ -227,7 +227,7 @@ body.semMenu main, body.semMenu .main{padding-left:56px}
     <div class="fld" style="flex:2 1 220px"><label for="eTr">Transportadora</label><input id="eTr" list="dlTr"></div></div>
   <div class="warn hide" id="eAv" style="gap:8px"></div>
   <div class="row"><div class="fld" style="flex:1 1 160px"><label for="eSt">Status</label><select id="eSt"></select></div>
-    <div class="fld" style="flex:1 1 160px"><label for="eVd">Valor da diária (R$)</label><input id="eVd" inputmode="decimal" placeholder="Ex.: 350,00"><span class="sm" id="eVdP"></span></div></div>
+    <div class="fld" style="flex:1 1 160px"><label for="eVd">Valor da diária (R$)</label><input id="eVd" inputmode="decimal" placeholder="Ex.: 350,00"><span class="sm" id="eVdP"></span><label class="row sm" style="gap:6px"><input type="checkbox" id="ePad" checked> Salvar como padrão desta placa</label></div></div>
   <div class="fld"><label>Negócio <span class="sm">(pode marcar mais de um · o 1º é o de maior peso e é o que conta no Resumo)</span></label><div class="picks" id="eNeg"></div></div>
   <div class="fld"><label>Gerente <span class="sm">(pode marcar mais de um · o 1º é o de maior peso e é o que conta no Resumo)</span></label><input id="eGq" placeholder="Filtrar gerentes…" style="width:100%;margin-bottom:6px"><div class="picks" id="eGer"></div></div>
   <div class="fld hide" id="eChgW"><label>Registros de chegada <span class="sm">(lançou errado? limpe e registre de novo no painel)</span></label><div id="eChg" style="display:flex;flex-direction:column;gap:6px"></div></div>
@@ -558,7 +558,7 @@ document.addEventListener("click", e => {
   const sts = [...new Set(D.listas.status.concat(v.st ? [v.st] : []))];
   $("#eSt").innerHTML = sts.map(s => `<option ${s===v.st?"selected":""}>${esc(s)}</option>`).join("");
   const negOpts = [...new Set(D.listas.neg.map(x => x[0]).concat(v.negs))]; picks($("#eNeg"), negOpts, ed.negs);
-  $("#eVd").value = v.vd ? String(v.vd).replace(".", ",") : ""; custoEd();
+  $("#eVd").value = v.vd ? String(v.vd).replace(".", ",") : ""; $("#ePad").checked = true; custoEd();
   $("#eGq").value = ""; desenhaGer(); avisoEd(); desenhaChg();
   $("#mEd").classList.add("open");
 });
@@ -566,7 +566,11 @@ function desenhaGer(){ const q = norm($("#eGq").value); const opts = [...new Set
   picks($("#eGer"), opts.filter(o => !q || norm(o).includes(q) || ed.gers.some(s => norm(s) === norm(o))), ed.gers); }
 $("#eGq").oninput = desenhaGer;
 function custoEd(){ const val = numBR($("#eVd").value), I = info(ed.v), n = I.espera != null ? Math.floor(I.espera/24) : 0;
-  $("#eVdP").textContent = isNaN(val) ? "Valor inválido" : val && n ? `${n} diária(s) agora = ${brl(n*val)}` : val ? "Ainda sem diária completa" : ""; }
+  const pl = ed.v.vdPl && numBR($("#eVd").value) === ed.v.vd ? "Valor salvo da placa · " : "";
+  $("#eVdP").textContent = isNaN(val) ? "Valor inválido" : pl + (val && n ? `${n} diária(s) agora = ${brl(n*val)}` : val ? "Ainda sem diária completa" : ""); }
+/* trocou a placa no ✎ e o valor está vazio: puxa o valor salvo para a nova placa */
+$("#ePl").addEventListener("change", () => { const k = $("#ePl").value.trim().toUpperCase(), vp = (D && D.vpl) || {};
+  if (!$("#eVd").value.trim() && vp[k]) { $("#eVd").value = String(vp[k]).replace(".", ","); custoEd(); } });
 $("#eVd").oninput = custoEd;
 const togg = (arr, v) => { const i = arr.findIndex(x => norm(x) === norm(v)); i >= 0 ? arr.splice(i,1) : arr.push(v); };
 $("#eNeg").onclick = e => { const b = e.target.closest("[data-p]"); if (!b) return; togg(ed.negs, b.dataset.p); b.classList.toggle("on"); };
@@ -600,12 +604,14 @@ $("#eNo").onclick = () => $("#mEd").classList.remove("open");
 $("#mEd").onclick = e => { if (e.target.id === "mEd") $("#mEd").classList.remove("open"); };
 $("#eOk").onclick = async () => {
   const vd = numBR($("#eVd").value); if (isNaN(vd)) return toast("Valor da diária inválido. Use só números, ex.: 350,00", true);
-  const d = {placa:$("#ePl").value.trim().toUpperCase(), transp:$("#eTr").value.trim(), status:$("#eSt").value, negs:ed.negs, gers:ed.gers, vd};
+  const d = {placa:$("#ePl").value.trim().toUpperCase(), transp:$("#eTr").value.trim(), status:$("#eSt").value, negs:ed.negs, gers:ed.gers};
+  /* só grava o valor se mudou: assim a viagem continua seguindo o valor salvo da placa */
+  if (vd !== (ed.v.vd || 0) || d.placa !== (ed.v.pl || "")) { d.vd = vd; d.padrao = $("#ePad").checked; }
   $("#eOk").disabled = true;
   try {
     if (d.transp && $("#eCadTr") && $("#eCadTr").checked) { await api("saveCad", cred, "transp", {Transportadora:d.transp}, ""); D.listas.transp.push(d.transp); }
     if (d.placa && $("#eCadPl") && $("#eCadPl").checked) { const tp = ($("#eCadTp").value || "").trim().toUpperCase(); await api("saveCad", cred, "veic", {Placa:d.placa, Tipo:tp, Transportadora:d.transp}, ""); D.listas.veic.push([d.placa, tp, d.transp]); }
-    await api("editarViagem", cred, ed.v.v, d); Object.assign(ed.v, {pl:d.placa, tr:d.transp, st:d.status, negs:d.negs, gers:d.gers, vd:d.vd});
+    await api("editarViagem", cred, ed.v.v, d); Object.assign(ed.v, {pl:d.placa, tr:d.transp, st:d.status, negs:d.negs, gers:d.gers}); if ("vd" in d) Object.assign(ed.v, {vd:d.vd, vdPl:false});
     const x = D.listas.veic.find(v => norm(v[0]) === norm(d.placa)); ed.v.tp = x ? x[1] : "";
     $("#mEd").classList.remove("open"); toast("Viagem atualizada"); render(); load(true); }
   catch(e){ toast(msg(e), true); } finally { $("#eOk").disabled = false; }
@@ -852,7 +858,8 @@ const Demo = (() => {
       if (v.cls.every(y => y.sai)) { vs.splice(vs.indexOf(v), 1); hist.unshift(v); return w({finalizada:true}); }
       v.st = v.cls.some(y => y.chg && !y.sai) ? "Aguardando descarga" : "Em rota";
       return w({finalizada:false, chg:cl.chg, sai:cl.sai, chgPor:cl.chgPor, saiPor:cl.saiPor, obs:cl.obs}); },
-    editarViagem(c, v, d){ Object.assign(vs.find(x => x.v === v), {pl:d.placa, tr:d.transp, st:d.status, negs:d.negs, gers:d.gers, vd:d.vd}); return w(true); },
+    editarViagem(c, v, d){ Object.assign(vs.find(x => x.v === v), {pl:d.placa, tr:d.transp, st:d.status, negs:d.negs, gers:d.gers}); if ("vd" in d) Object.assign(vs.find(x => x.v === v), {vd:d.vd, vdPl:false});
+      if (d.vd && d.placa && d.padrao) vs.forEach(x => { if (x.pl === d.placa && (!x.vd || x.vdPl)) Object.assign(x, {vd:d.vd, vdPl:true}); }); return w(true); },
     importarBase: (c, ts) => w({novas:ts.filter(t => !vs.some(v => v.v === t.viagem)).length, atualizadas:ts.filter(t => vs.some(v => v.v === t.viagem)).length, jaFinalizadas:0, clientesNovos:5, pend:{ger:2, neg:1, placa:3}}),
     listCad: (c, t, q) => { const all = cads[t].filter(r => !q || r.join(" ").toUpperCase().includes(q.toUpperCase())); return w({total:cads[t].length, achados:all.length, rows:all}); },
     saveCad: (c, t, o, ant) => { const row = Object.values(o), i = cads[t].findIndex(r => r[0] === (ant || row[0])); if (i >= 0) cads[t][i] = row; else cads[t].push(row);

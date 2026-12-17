@@ -13,7 +13,7 @@
 const APAGAR_CADASTROS = false;
 
 function main(workbook: ExcelScript.Workbook): string {
-  const viagens = ["tViagens", "tClientes", "tHistViagens", "tHistClientes", "tDiarias"];
+  const viagens = ["tViagens", "tClientes", "tHistViagens", "tHistClientes", "tDiarias", "tValorPlaca"];
   const cadastros = ["tVeiculos", "tTransportadoras", "tGerentes", "tNegocios"];
   const alvo = APAGAR_CADASTROS ? viagens.concat(cadastros) : viagens;
   const feito: string[] = [];

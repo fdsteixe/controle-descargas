@@ -29,7 +29,8 @@ const ExcelBackend = (() => {
     tItens:            {aba:"Cad_Itens",           cols:["Cd Item","Descrição","Negócio"]},
     tEquipe:           {aba:"Equipe",              cols:["Nome","PIN","Perfil"]},
     tConfig:           {aba:"Config",              cols:["Parâmetro","Valor"]},
-    tDiarias:          {aba:"Diarias",             cols:["Viagem","Valor diária","Atualizado por","Atualizado em"], dt:[3], num:[1]}
+    tDiarias:          {aba:"Diarias",             cols:["Viagem","Valor diária","Atualizado por","Atualizado em"], dt:[3], num:[1]},
+    tValorPlaca:       {aba:"Valor_Placa",         cols:["Placa","Valor diária","Atualizado por","Atualizado em"], dt:[3], num:[1]}
   };
   const CAD = {veic:"tVeiculos", transp:"tTransportadoras", ger:"tGerentes", neg:"tNegocios", status:"tStatus", sup:"tSupervisorGerente", item:"tItens", eq:"tEquipe"};
   const ADM = new Set(["eq"]);   // só a Equipe é exclusiva do administrador
@@ -66,6 +67,9 @@ const ExcelBackend = (() => {
     const dias = v.cls.reduce((a, c) => a + (c.chg && c.sai ? Math.floor((c.sai - c.chg)/864e5) : 0), 0);
     return [ser(chs[0]), vd || "", vd && dias ? Math.round(dias*vd*100)/100 : ""]; };
   const mapaVd = rows => { const m = {}; rows.forEach(x => { m[S(x.r[0])] = Nu(x.r[1]); }); return m; };
+  const mapaVp = rows => { const m = {}; rows.forEach(x => { const k = N(x.r[0]); if (k) m[k] = Nu(x.r[1]); }); return m; };
+  /** valor da diária da viagem: o informado nela; se não tiver, o último valor salvo para a placa */
+  const vdViagem = (v, vd, vp) => vd[v.v] || (v.pl && vp[N(v.pl)]) || 0;
   const cDe = r => ({k:S(r[0]), vg:S(r[1]), sq:Nu(r[2]), cli:S(r[3]), neg:S(r[4]), ger:S(r[5]), sup:S(r[6]), item:S(r[7]), nfs:Nu(r[8]), kg:Nu(r[9]),
     chg:dms(r[10]), sai:dms(r[11]), chgPor:S(r[12]), saiPor:S(r[13]), obs:S(r[14])});
   const cLinha = c => [c.k, c.vg, c.sq || 0, c.cli || "", c.neg || "", c.ger || "", c.sup || "", c.item || "", c.nfs || 0, c.kg || 0,
@@ -207,7 +211,7 @@ const ExcelBackend = (() => {
       w.getRange("A1:" + end + "1").values = [sc.cols];
       const t = w.tables.add("A1:" + end + "1", true); t.name = n; t.style = "TableStyleMedium2";
       w.getRange("A1:" + end2).format.columnWidth = 105;
-      if (n === "tDiarias") w.visibility = "Hidden";   // aba de apoio: fica oculta, só a aba Painel fica à vista
+      if (n === "tDiarias" || n === "tValorPlaca") w.visibility = "Hidden";   // aba de apoio: fica oculta, só a aba Painel fica à vista
       await ctx.sync();
     }
     await migrarHist(ctx);
@@ -227,7 +231,7 @@ const ExcelBackend = (() => {
   }
   /** corrige o formato das colunas em reais das linhas que já existem (1x por abertura do painel) */
   async function formatarValores(ctx){
-    const ns = ["tHistViagens","tDiarias"], bs = ns.map(n => { const b = tab(ctx, n).getDataBodyRange(); b.load("rowCount"); return b; });
+    const ns = ["tHistViagens","tDiarias","tValorPlaca"], bs = ns.map(n => { const b = tab(ctx, n).getDataBodyRange(); b.load("rowCount"); return b; });
     await ctx.sync();
     ns.forEach((n, k) => fmtDatas(ctx, n, 0, bs[k].rowCount, null, 0));
     tab(ctx, "tHistViagens").getDataBodyRange().getCell(0, 16).format.columnWidth = 125;   // "Chegada no cliente" sem cortar
@@ -292,12 +296,12 @@ const ExcelBackend = (() => {
     async getData(cred){
       return run(async ctx => {
         await garantir(ctx);
-        const L = await ler(ctx, ["tEquipe","tViagens","tClientes","tConfig","tStatus","tTransportadoras","tNegocios","tGerentes","tVeiculos","tDiarias"]);
+        const L = await ler(ctx, ["tEquipe","tViagens","tClientes","tConfig","tStatus","tTransportadoras","tNegocios","tGerentes","tVeiculos","tDiarias","tValorPlaca"]);
         const u = usuario(L.tEquipe, cred), cfg = cfgDe(L.tConfig), {lista:vs} = montar(L.tViagens, L.tClientes);
-        const vd = {}; L.tDiarias.forEach(x => { vd[S(x.r[0])] = Nu(x.r[1]); }); vs.forEach(v => { v.vd = vd[v.v] || 0; });
+        const vd = mapaVd(L.tDiarias), vp = mapaVp(L.tValorPlaca); vs.forEach(v => { v.vd = vdViagem(v, vd, vp); v.vdPl = !vd[v.v] && !!v.vd; });
         const c0 = x => S(x.r[0]);
         const veic = juntar(L.tVeiculos, await baseDe(ctx, "veic"), 3), transp = juntar(L.tTransportadoras, await baseDe(ctx, "transp"), 1), ger = juntar(L.tGerentes, await baseDe(ctx, "ger"), 3);
-        return {eu:u.nome, admin:u.admin, visitante:u.visitante, agora:Date.now(), alertaH:cfg.alertaH, ultImp:cfg.ultImp,
+        return {vpl:vp, eu:u.nome, admin:u.admin, visitante:u.visitante, agora:Date.now(), alertaH:cfg.alertaH, ultImp:cfg.ultImp,
           viagens: vs.filter(v => !v.fim).map(limpaV),
           listas:{status:L.tStatus.map(c0).filter(Boolean), transp:transp.map(x => x.r[0]),
             neg:L.tNegocios.map(x => [S(x.r[0]), S(x.r[1])]).filter(x => x[0]),
@@ -372,7 +376,7 @@ const ExcelBackend = (() => {
     },
     async editarViagem(cred, viagem, x){
       return run(async ctx => {
-        const L = await ler(ctx, ["tEquipe","tViagens","tClientes","tVeiculos","tDiarias"]), u = operador(L.tEquipe, cred);
+        const L = await ler(ctx, ["tEquipe","tViagens","tClientes","tVeiculos","tDiarias","tValorPlaca"]), u = operador(L.tEquipe, cred);
         const {m} = montar(L.tViagens, L.tClientes), v = m[String(viagem)];
         if (!v || v.fim) throw new Error("Viagem não encontrada (pode ter sido finalizada). Atualize a tela.");
         if ("placa" in x) { v.pl = T(String(x.placa || "").toUpperCase(), 12); const vi = L.tVeiculos.find(r => N(r.r[0]) === N(v.pl)); v.tp = vi ? S(vi.r[1]) : ""; }
@@ -383,13 +387,16 @@ const ExcelBackend = (() => {
         por(ctx, "tViagens", v._i, 5, [v.negs.join(" / "), v.gers.join(" / ")]);
         if ("status" in x && x.status !== v.st) por(ctx, "tViagens", v._i, 7, [T(x.status, 40), "Sim"]);
         if ("vd" in x) { const val = Math.max(0, Math.round(Nu(x.vd)*100)/100), lin = [v.v, val || "", u.nome, ser(Date.now())], ex = L.tDiarias.find(r => S(r.r[0]) === v.v);
-          if (ex) por(ctx, "tDiarias", ex.i, 0, lin); else if (val) anexarQ(ctx, "tDiarias", [lin], L._inf.tDiarias); }
+          if (ex) por(ctx, "tDiarias", ex.i, 0, lin); else if (val) anexarQ(ctx, "tDiarias", [lin], L._inf.tDiarias);
+          /* guarda o valor também para a placa: as próximas viagens dela já vêm com esse valor */
+          if (val && v.pl && x.padrao !== false) { const lp = [v.pl, val, u.nome, ser(Date.now())], ep = L.tValorPlaca.find(r => N(r.r[0]) === N(v.pl));
+            if (ep) por(ctx, "tValorPlaca", ep.i, 0, lp); else anexarQ(ctx, "tValorPlaca", [lp], L._inf.tValorPlaca); } }
         await ctx.sync(); return true;
       });
     },
     async registrar(cred, chave, h, obs){
       return run(async ctx => {
-        const L = await ler(ctx, ["tEquipe","tViagens","tClientes","tDiarias"], ["tHistViagens","tHistClientes"]), u = operador(L.tEquipe, cred);
+        const L = await ler(ctx, ["tEquipe","tViagens","tClientes","tDiarias","tValorPlaca"], ["tHistViagens","tHistClientes"]), u = operador(L.tEquipe, cred);
         const {lista:vs} = montar(L.tViagens, L.tClientes);
         const v = vs.find(y => !y.fim && y.cls.some(c => c.k === chave)); if (!v) throw new Error("Cliente não encontrado (a viagem pode ter sido finalizada). Atualize a tela.");
         const c = v.cls.find(y => y.k === chave), agora = Date.now();
@@ -403,7 +410,9 @@ const ExcelBackend = (() => {
         const o = T(obs, 200); if (o) c.obs = T((c.obs ? c.obs + " | " : "") + u.nome + ": " + o, 600);
         if (v.cls.every(y => y.sai)) {
           v.st = "Finalizada"; v.fim = agora;
-          anexarQ(ctx, "tHistViagens", [vLinha(v).concat(extraH(v, mapaVd(L.tDiarias)[v.v]))], L._inf.tHistViagens);
+          const vd = mapaVd(L.tDiarias), val = vdViagem(v, vd, mapaVp(L.tValorPlaca));
+          if (val && !vd[v.v]) anexarQ(ctx, "tDiarias", [[v.v, val, "valor da placa", ser(agora)]], L._inf.tDiarias);   // o histórico fica com o valor usado
+          anexarQ(ctx, "tHistViagens", [vLinha(v).concat(extraH(v, val))], L._inf.tHistViagens);
           anexarQ(ctx, "tHistClientes", v.cls.map(cLinha), L._inf.tHistClientes);
           apagar(ctx, "tClientes", v.cls.map(y => y._i), L._inf.tClientes.cnt);
           apagar(ctx, "tViagens", [v._i], L._inf.tViagens.cnt);
