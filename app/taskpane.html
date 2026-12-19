@@ -237,6 +237,7 @@ body.semMenu main, body.semMenu .main{padding-left:56px}
 <!-- modal imagem do resumo -->
 <div class="modal" id="mImg"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="iT" style="max-width:640px">
   <div><h3 id="iT">Imagem do Resumo</h3><p class="sm" id="iP" style="margin:4px 0 0">Copie e cole no grupo do WhatsApp (Ctrl+V).</p></div>
+  <div class="row hide" id="iPg" style="justify-content:space-between;align-items:center"><button class="btn gh" id="iAnt">◀ Anterior</button><b id="iPgT"></b><button class="btn gh" id="iProx">Próxima ▶</button></div>
   <img id="iImg" alt="Resumo de pendentes de descarga" style="width:100%;border:1px solid var(--line);border-radius:8px">
   <p class="sm" style="margin:0">No Excel Online o botão abre uma janelinha com a imagem: clique em <b>Copiar imagem</b> lá. Se o Excel perguntar, clique em <b>Permitir</b>.</p>
   <div class="row"><button class="btn gh" id="iNo" style="flex:1">Fechar</button><button class="btn ok" id="iCop" style="flex:1">Copiar imagem</button></div>
@@ -657,10 +658,14 @@ const cabImg = (tit, sub) => `<div style="display:flex;justify-content:space-bet
     <div style="font-size:13px;color:#5B6472">${sub}</div></div>
     <div style="display:flex;gap:3px;align-items:flex-end;height:30px"><span style="width:4px;height:60%;background:#7CC242;border-radius:3px"></span><span style="width:4px;height:100%;background:#29ABE2;border-radius:3px"></span><span style="width:4px;height:75%;background:#1B2952;border-radius:3px"></span></div></div>`;
 /* veículos aguardando no cliente, com os mesmos filtros que estão na tela do painel; 1 linha por veículo */
-function htmlPainelImg(){ const t = Date.now();
-  const ls = ultPainel.l.filter(v => v.I.ag.length).sort((a,b) => b.I.espera - a.I.espera);
+/* imagem do painel em partes: com muitos veículos uma imagem só fica comprida demais e o WhatsApp reduz até ficar ilegível */
+const POR_IMG = 15;
+function partesPainelImg(){ const ls = ultPainel.l.filter(v => v.I.ag.length).sort((a,b) => b.I.espera - a.I.espera), n = Math.max(1, Math.ceil(ls.length / POR_IMG));
+  return Array.from({length:n}, (_, i) => htmlPainelImg(ls, i, n)); }
+function htmlPainelImg(ls, pi, pn){ const t = Date.now();
   const cor = h => h >= 24 ? "#C00000" : h >= D.alertaH ? "#B26B00" : "#107C41";
-  const sub = `${fmt(t)} · ${ls.length} veículo(s) aguardando descarga${ultPainel.filtrado ? " · com os filtros do painel" : ""} · mais antigo primeiro`;
+  const sub = `${fmt(t)} · ${ls.length} veículo(s) aguardando descarga${ultPainel.filtrado ? " · com os filtros do painel" : ""} · mais antigo primeiro${pn > 1 ? ` · <b style="color:#1B2952">parte ${pi+1} de ${pn}</b>` : ""}`;
+  const ini = pi * POR_IMG, parte = ls.slice(ini, ini + POR_IMG), ult = pi === pn - 1;
   if (!ls.length) return cabImg("VEÍCULOS AGUARDANDO DESCARGA", sub) + `<div class="box empty">Nenhum veículo aguardando descarga agora 👍</div>`;
   const nAm = ls.filter(v => v.I.espera >= D.alertaH && v.I.espera < 24).length, nVm = ls.filter(v => v.I.espera >= 24).length;
   const tot = ls.reduce((a, v) => a + custoV(v).c, 0), semV = ls.filter(v => custoV(v).n && !v.vd).length;
@@ -669,13 +674,13 @@ function htmlPainelImg(){ const t = Date.now();
     + `<div class="box scroll"><table class="rt" style="min-width:1200px"><caption>${ls.length} veículo(s) · ${nAm} acima de ${D.alertaH}h · ${nVm} em diária (24h+)${tot ? " · custo total " + brl(tot) : ""}</caption><thead><tr>`
     + th("#") + th("VIAGEM", 1) + th("PLACA", 1) + th("TRANSPORTADORA", 1) + th("CLIENTE", 1) + th("NEGÓCIO", 1) + th("GERENTE", 1) + th("CHEGADA") + th("TEMPO NO CLIENTE") + th("DIÁRIAS") + th("CUSTO")
     + `</tr></thead><tbody>`
-    + ls.map((v, i) => { const c = v.I.atual, h = v.I.espera, k = custoV(v);
+    + parte.map((v, j) => { const i = ini + j, c = v.I.atual, h = v.I.espera, k = custoV(v);
       return `<tr><td>${i+1}</td><td class="l" style="${nw}">${esc(v.v)}</td><td class="l" style="${nw}">${esc(v.pl || "–")}</td><td class="l">${esc(v.tr || "–")}</td><td class="l">${esc(c.cli)}</td>`
         + `<td class="l">${esc(v.negs.length ? negsTxt(v) : c.neg || "–")}</td><td class="l">${esc(v.gers.length ? gersTxt(v) : c.ger || "–")}</td><td style="${nw}">${fmt(c.chg)}</td>`
         + `<td style="${nw};color:${cor(h)}">${dur(h)}</td><td class="${k.n ? "hot" : ""}">${k.n || ""}</td>`
         + `<td class="${k.c ? "hot" : ""}" style="${nw}">${k.c ? brl(k.c) : k.n ? "sem valor" : ""}</td></tr>`; }).join("")
-    + (tot ? `<tr class="tot"><td class="l" colspan="10" style="color:#fff;font-weight:700">Custo total dos dias parados</td><td style="${nw}">${brl(tot)}</td></tr>` : "")
-    + `</tbody></table></div><div style="font-size:12px;color:#5B6472;margin-top:8px">Tempo desde a chegada no cliente · verde até ${D.alertaH}h · laranja acima de ${D.alertaH}h · vermelho 24h ou mais · diária = cada 24 horas completas · custo = diárias × valor da diária${semV ? ` · ${semV} veículo(s) em diária sem valor informado` : ""}</div>`;
+    + (tot && ult ? `<tr class="tot"><td class="l" colspan="10" style="color:#fff;font-weight:700">Custo total dos dias parados</td><td style="${nw}">${brl(tot)}</td></tr>` : "")
+    + `</tbody></table></div>${ult ? "" : `<div style="font-size:15px;font-weight:700;color:#1B2952;margin-top:8px">Continua na parte ${pi+2} de ${pn} →</div>`}<div style="font-size:12px;color:#5B6472;margin-top:8px">Tempo desde a chegada no cliente · verde até ${D.alertaH}h · laranja acima de ${D.alertaH}h · vermelho 24h ou mais · diária = cada 24 horas completas · custo = diárias × valor da diária${semV ? ` · ${semV} veículo(s) em diária sem valor informado` : ""}</div>`;
 }
 function htmlResumoImg(){ const R = resumoDados();
   return cabImg("PENDENTES DE DESCARGA", `${fmt(Date.now())} · ${R.nv} veículo(s) aguardando · cada veículo conta 1 vez (negócio e gerente de maior peso da carga)`)
@@ -685,19 +690,28 @@ async function gerarImagem(tipo){
   if (!h2c) h2c = carregaJs("lib/html2canvas.min.js").catch(e => { h2c = null; throw new Error("Não consegui carregar o gerador de imagem"); });
   await h2c; const cap = $("#capRes");
   cap.style.width = tipo === "painel" ? "1400px" : "940px";
-  cap.innerHTML = tipo === "painel" ? htmlPainelImg() : htmlResumoImg();
-  cap.querySelectorAll(".scroll").forEach(e => e.style.overflow = "visible");
-  const cv = await html2canvas(cap, {scale:2, backgroundColor:"#EEF1F4", logging:false});
-  imgBlob = await new Promise(ok => cv.toBlob(ok, "image/png")); cap.innerHTML = "";
-  return cv.toDataURL("image/png");
+  const htmls = tipo === "painel" ? partesPainelImg() : [htmlResumoImg()], out = [];
+  for (const h of htmls) {
+    cap.innerHTML = h; cap.querySelectorAll(".scroll").forEach(e => e.style.overflow = "visible");
+    const cv = await html2canvas(cap, {scale:2, backgroundColor:"#EEF1F4", logging:false});
+    out.push({url:cv.toDataURL("image/png"), blob:await new Promise(ok => cv.toBlob(ok, "image/png"))}); }
+  cap.innerHTML = ""; return out;
 }
+let imgs = [], imgI = 0;
+function mostraImg(){ const n = imgs.length, im = imgs[imgI]; imgBlob = im.blob; $("#iImg").src = im.url;
+  $("#iPg").classList.toggle("hide", n < 2); $("#iPgT").textContent = `Parte ${imgI+1} de ${n}`;
+  $("#iAnt").disabled = imgI === 0; $("#iProx").disabled = imgI === n - 1;
+  $("#iCop").textContent = n > 1 ? `Copiar parte ${imgI+1}` : "Copiar imagem";
+  $("#iP").textContent = n > 1 ? `Lista grande: dividida em ${n} imagens para ficar legível. Copie e cole uma de cada vez no WhatsApp.` : "Copie e cole no grupo do WhatsApp (Ctrl+V)."; }
+$("#iAnt").onclick = () => { if (imgI > 0) { imgI--; mostraImg(); } };
+$("#iProx").onclick = () => { if (imgI < imgs.length - 1) { imgI++; mostraImg(); } };
 async function abrirImagem(tipo, lembrete){
   try { $("#iT").textContent = lembrete ? "⏰ Hora de enviar o Resumo no WhatsApp" : tipo === "painel" ? "Imagem do Painel" : "Imagem do Resumo";
-    $("#iImg").src = await gerarImagem(tipo); $("#mImg").classList.add("open"); }
+    imgs = await gerarImagem(tipo); imgI = 0; mostraImg(); $("#mImg").classList.add("open"); }
   catch(e){ toast(msg(e), true); } }
 $("#rImg").onclick = () => abrirImagem("resumo", false);
 $("#iNo").onclick = () => $("#mImg").classList.remove("open");
-$("#iCop").onclick = async () => { try { await navigator.clipboard.write([new ClipboardItem({"image/png": imgBlob})]); toast("Imagem copiada — cole no WhatsApp (Ctrl+V)"); }
+$("#iCop").onclick = async () => { try { await navigator.clipboard.write([new ClipboardItem({"image/png": imgBlob})]); toast(imgs.length > 1 && imgI < imgs.length - 1 ? `Parte ${imgI+1} copiada — cole no WhatsApp e depois clique em Próxima` : "Imagem copiada — cole no WhatsApp (Ctrl+V)"); }
   catch(e){ if (!janelaCopia($("#iImg").src)) toast("O Excel não deixou copiar direto: clique com o botão direito na imagem → Copiar imagem", true); } };
 /** O Excel Online não deixa o painel copiar imagem: abre uma janelinha própria (fora do Excel), onde a cópia é liberada.
     A imagem vai em partes (mensagens têm limite de tamanho). Devolve false se esta versão do Office não tiver esse recurso. */
