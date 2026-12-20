@@ -27,6 +27,10 @@ const srv = http.createServer((q, r) => { const f = path.join(raiz, decodeURICom
   // importar base
   await pg.click('#nav button[data-v="importar"]'); await pg.setInputFiles("#impArq", arq);
   await pg.waitForSelector("#impOk", {timeout:60000}); await pg.screenshot({path:out + "/04-importar-previa.png", fullPage:true});
+  // filtro de operadores: desmarca todos (botão desativa), marca 1, volta a marcar todos
+  await pg.click("#impNenhum"); console.log("sem operador marcado, botão desativado:", await pg.$eval("#impOk", b => b.disabled));
+  await pg.locator("#impOps input").first().check(); console.log("só 1 operador:", (await pg.textContent("#impOk")).trim(), "·", await pg.$$eval("#impOps input", x => x.length), "operadores na base");
+  await pg.click("#impTodos"); console.log("todos:", (await pg.textContent("#impOk")).trim());
   await pg.click("#impOk"); await pg.waitForFunction(() => /concluída/.test(document.querySelector("#impRes").textContent), null, {timeout:120000});
   console.log("importação:", (await pg.textContent("#impRes")).replace(/\s+/g," ").slice(0, 300));
   await pg.screenshot({path:out + "/05-importar-fim.png", fullPage:true});

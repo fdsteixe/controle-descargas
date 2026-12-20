@@ -752,18 +752,34 @@ $("#impArq").onchange = async e => {
     const G = Logica.agruparBase(aba.linhas), col = G.col; impTs = G.ts; impInfo = G.info; const semPlaca = G.info.semPlaca;
     const nomes = {viagem:"Identificador", cliente:"Cliente", nf:"Número NF", item:"Código item", placa:"Placa", transp:"Transportadora", supervisor:"Supervisor", operador:"Operador", peso:"Peso líquido", inicio:"Início real"};
     $("#impCols").innerHTML = `<div class="sm" style="font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">Colunas na aba "${esc(aba.nome)}"</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;font-size:13px">${Object.keys(nomes).map(k => `<div>${col[k] ? '<b style="color:#2F9E44">✓</b>' : '<b style="color:#B4362F">✗</b>'} ${nomes[k]}</div>`).join("")}</div>`;
-    const exist = new Set(D.viagens.map(v => v.v)), novas = impTs.filter(t => !exist.has(t.viagem)), ncli = impTs.reduce((s,t) => s + t.clientes.length, 0);
-    $("#impRes").innerHTML = `<div class="cards c4">${[["Linhas lidas", impInfo.linhas.toLocaleString("pt-BR")], ["Viagens", impTs.length], ["Viagens novas", novas.length], ["Sem placa (com alerta)", semPlaca]].map((c,i) => `<div class="card" style="border-top-color:${i===2?"#2F9E44":i===3?"#9AA3AF":"#1B2952"}"><div class="l">${c[0]}</div><div class="v">${c[1]}</div></div>`).join("")}</div>
-      <div class="box scroll"><table style="min-width:620px"><caption style="text-align:left;padding:11px 14px;font-weight:600;color:#1B2952">Prévia das viagens novas (${ncli} clientes no arquivo)</caption><thead><tr><th>Viagem</th><th>Placa</th><th>Transportadora</th><th>Clientes</th><th>NF 1ª / última</th><th>Peso</th></tr></thead>
-      <tbody>${novas.slice(0,8).map(t => `<tr><td>${esc(t.viagem)}</td><td>${esc(t.placa)}</td><td>${esc(t.transp)}</td><td>${t.clientes.length}</td><td>${esc(t.nf1)} / ${esc(t.nf2)}</td><td>${kg(t.peso)}</td></tr>`).join("") || `<tr><td colspan="6" class="empty">Nenhuma viagem nova — só atualiza as existentes.</td></tr>`}</tbody></table></div>
-      <div class="row" style="justify-content:flex-end"><button class="btn gh" id="impCanc">Cancelar</button><button class="btn pri" id="impOk">Importar ${novas.length} viagens novas e atualizar ${impTs.length - novas.length}</button></div>`;
-    $("#impCanc").onclick = () => { impTs = null; $("#impRes").innerHTML = ""; $("#impCols").innerHTML = ""; $("#impArq").value = ""; };
-    $("#impOk").onclick = importar;
+    /* operadores da base: escolhe de quais importar (a escolha fica salva neste computador) */
+    const cnt = {}; impTs.forEach(t => { const o = t.operador || "SEM OPERADOR"; cnt[o] = (cnt[o] || 0) + 1; });
+    const ops = Object.keys(cnt).sort((a, b) => a.localeCompare(b, "pt-BR")), salvo = JSON.parse(S.get("dsc2.impOps") || "[]").filter(o => cnt[o]);
+    const marc = new Set(salvo.length ? salvo : ops);
+    $("#impRes").innerHTML = `<div class="box" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px"><div class="row" style="justify-content:space-between"><b style="color:var(--navy)">De quais operadores importar as viagens?</b><span class="row" style="gap:6px"><button class="btn gh" id="impTodos" style="padding:6px 10px">Marcar todos</button><button class="btn gh" id="impNenhum" style="padding:6px 10px">Desmarcar todos</button></span></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 14px" id="impOps">${ops.map(o => `<label class="row" style="gap:6px;font-size:14px"><input type="checkbox" value="${esc(o)}" ${marc.has(o) ? "checked" : ""}> ${esc(o)} <span class="sm">(${cnt[o]})</span></label>`).join("")}</div>
+      <span class="sm">Só as viagens dos operadores marcados entram; as demais linhas da base são descartadas.</span></div><div id="impPrev" style="display:flex;flex-direction:column;gap:12px"></div>`;
+    $("#impOps").onchange = () => { S.set("dsc2.impOps", JSON.stringify(opsMarcados())); prevImp(); };
+    $("#impTodos").onclick = () => { opsCaixas().forEach(x => x.checked = true); $("#impOps").onchange(); };
+    $("#impNenhum").onclick = () => { opsCaixas().forEach(x => x.checked = false); $("#impOps").onchange(); };
+    prevImp();
   } catch(err){ $("#impCols").innerHTML = `<p style="color:#B4362F;font-weight:600">${esc(msg(err))}</p>`; }
 };
+const opsCaixas = () => [...document.querySelectorAll("#impOps input")];
+const opsMarcados = () => opsCaixas().filter(x => x.checked).map(x => x.value);
+const impSel = () => { const m = new Set(opsMarcados()); return (impTs || []).filter(t => m.has(t.operador || "SEM OPERADOR")); };
+function prevImp(){
+  const sel = impSel(), exist = new Set(D.viagens.map(v => v.v)), novas = sel.filter(t => !exist.has(t.viagem)), ncli = sel.reduce((s,t) => s + t.clientes.length, 0);
+    $("#impPrev").innerHTML = `<div class="cards c4">${[["Linhas lidas", impInfo.linhas.toLocaleString("pt-BR")], ["Viagens", sel.length], ["Viagens novas", novas.length], ["Sem placa (com alerta)", sel.filter(t => !t.placa).length]].map((c,i) => `<div class="card" style="border-top-color:${i===2?"#2F9E44":i===3?"#9AA3AF":"#1B2952"}"><div class="l">${c[0]}</div><div class="v">${c[1]}</div></div>`).join("")}</div>
+      <div class="box scroll"><table style="min-width:620px"><caption style="text-align:left;padding:11px 14px;font-weight:600;color:#1B2952">Prévia das viagens novas (${ncli} clientes no arquivo)</caption><thead><tr><th>Viagem</th><th>Placa</th><th>Transportadora</th><th>Clientes</th><th>NF 1ª / última</th><th>Peso</th></tr></thead>
+      <tbody>${novas.slice(0,8).map(t => `<tr><td>${esc(t.viagem)}</td><td>${esc(t.placa)}</td><td>${esc(t.transp)}</td><td>${t.clientes.length}</td><td>${esc(t.nf1)} / ${esc(t.nf2)}</td><td>${kg(t.peso)}</td></tr>`).join("") || `<tr><td colspan="6" class="empty">Nenhuma viagem nova — só atualiza as existentes.</td></tr>`}</tbody></table></div>
+      <div class="row" style="justify-content:flex-end"><button class="btn gh" id="impCanc">Cancelar</button><button class="btn pri" id="impOk"${sel.length ? "" : " disabled"}>Importar ${novas.length} viagens novas e atualizar ${sel.length - novas.length}</button></div>`;
+    $("#impCanc").onclick = () => { impTs = null; $("#impRes").innerHTML = ""; $("#impCols").innerHTML = ""; $("#impArq").value = ""; };
+    $("#impOk").onclick = importar;
+}
 async function importar(){ const b = $("#impOk"); b.disabled = true; b.textContent = "Importando…";
-  try { const r = await api("importarBase", cred, impTs, impInfo);
-    $("#impRes").innerHTML = `<div class="box" style="padding:16px;border-top:4px solid #2F9E44"><b style="color:#2F9E44">Importação concluída</b><p style="margin:6px 0 0">${r.novas} viagens novas · ${r.atualizadas} atualizadas · ${r.clientesNovos} clientes novos · ${r.jaFinalizadas} já estavam finalizadas · ${impInfo.semPlaca} sem placa.</p></div>
+  try { const sel = impSel(), r = await api("importarBase", cred, sel, impInfo);
+    $("#impRes").innerHTML = `<div class="box" style="padding:16px;border-top:4px solid #2F9E44"><b style="color:#2F9E44">Importação concluída</b><p style="margin:6px 0 0">${r.novas} viagens novas · ${r.atualizadas} atualizadas · ${r.clientesNovos} clientes novos · ${r.jaFinalizadas} já estavam finalizadas · ${sel.filter(t => !t.placa).length} sem placa.</p></div>
       ${(r.pend.ger || r.pend.neg || r.pend.placa || r.pend.semPlaca || r.pend.transp) ? `<div class="warn"><b>Pendências — aparecem com alerta no painel</b>${r.pend.semPlaca ? `<div>· ${r.pend.semPlaca} viagens sem placa</div>` : ""}${r.pend.transp ? `<div>· ${r.pend.transp} viagens com transportadora em branco ou sem cadastro</div>` : ""}${r.pend.ger ? `<div>· ${r.pend.ger} clientes com supervisor sem gerente cadastrado</div>` : ""}${r.pend.neg ? `<div>· ${r.pend.neg} clientes com item sem negócio cadastrado</div>` : ""}${r.pend.placa ? `<div>· ${r.pend.placa} viagens com placa sem cadastro</div>` : ""}<span>Dá para escolher direto no painel (✎) ou completar em Cadastros.</span></div>` : ""}`;
     $("#impArq").value = ""; impTs = null; await load(true); }
   catch(e){ toast(msg(e), true); b.disabled = false; b.textContent = "Tentar de novo"; } }
