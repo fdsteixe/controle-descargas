@@ -104,12 +104,19 @@ const ExcelBackend = (() => {
     return out;
   }
   const mapa = (rows, iK, iV) => { const m = {}; rows.forEach(x => { const k = N(x.r[iK]); if (k && !(k in m)) m[k] = S(x.r[iV]); }); return m; };
+  /** chave comparável: sem acento, pontuação ou espaço duplo */
+  const NK = s => NA(s).replace(/[^A-Z0-9| ]/g, " ").replace(/\s+/g, " ").replace(/ ?\| ?/g, "|").trim();
+  /** junta viagens e clientes. Cliente repetido na mesma viagem (mesma chave) aparece 1 vez só: fica o que já tem chegada/saída.
+      Clientes cuja viagem não está em tViagens (linha apagada à mão) ficam em orf, para a importação reaproveitar. */
   function montar(vRows, cRows){
-    const m = {}, out = [];
+    const m = {}, out = [], orf = {}, dup = [];
     vRows.forEach(x => { const v = vDe(x.r); if (!v.v || m[v.v]) return; v._i = x.i; v.cls = []; m[v.v] = v; out.push(v); });
-    cRows.forEach(x => { const c = cDe(x.r); c._i = x.i; const v = m[c.vg]; if (v) v.cls.push(c); });
+    const peso = c => (c.sai ? 2 : 0) + (c.chg ? 1 : 0);
+    cRows.forEach(x => { const c = cDe(x.r); c._i = x.i; if (!c.vg) return; const l = m[c.vg] ? m[c.vg].cls : (orf[c.vg] = orf[c.vg] || []);
+      const j = l.findIndex(y => NK(y.k) === NK(c.k));
+      if (j < 0) l.push(c); else if (peso(c) > peso(l[j])) { dup.push(l[j]._i); l[j] = c; } else dup.push(c._i); });
     out.forEach(v => v.cls.sort((a, b) => a.sq - b.sq));
-    return {lista:out, m};
+    return {lista:out, m, orf, dup};
   }
   function cfgDe(rows){
     const o = {alertaH:4, ultImp:null, iAl:null, iImp:null};
@@ -319,7 +326,7 @@ const ExcelBackend = (() => {
         const mSup = mapaJ(sup, 1), mIt = mapaJ(it, 2), fin = new Set(hv.map(x => S(x.r[0])));
         const mT = new Set(juntar(L.tTransportadoras, bTr, 1).map(x => N(x.r[0])));
         const mV = {}; juntar(L.tVeiculos, await baseDe(ctx, "veic"), 3).forEach(x => { mV[N(x.r[0])] = [x.r[1], x.r[2]]; });
-        const {m:iv} = montar(L.tViagens, L.tClientes), agora = Date.now(), W = lote(ctx);
+        const {m:iv, orf, dup} = montar(L.tViagens, L.tClientes), agora = Date.now(), W = lote(ctx);
         const o = {novas:0, atualizadas:0, jaFinalizadas:0, clientesNovos:0, pend:{ger:0, neg:0, placa:0, semPlaca:0, transp:0}, info:info || {}};
         const nomesG = [], nomesN = [], novasV = [], novosC = [];
         for (const t of ts) {
@@ -351,11 +358,15 @@ const ExcelBackend = (() => {
             o.atualizadas++;
           } else if (!v) {
             v = iv[vg] = {v:vg, pl:placa, tp:(vi && vi[0]) || "", tr:transp, op:T(t.operador,60), negs, gers, st:"Em rota", stManual:false,
-              nf1:T(t.nf1,20), nf2:T(t.nf2,20), nfs:Number(t.nfs)||0, kg:Math.round((Number(t.peso)||0)*100)/100, ini:t.inicio ? Number(t.inicio) : null, atu:agora, fim:null, cls:[]};
+              nf1:T(t.nf1,20), nf2:T(t.nf2,20), nfs:Number(t.nfs)||0, kg:Math.round((Number(t.peso)||0)*100)/100, ini:t.inicio ? Number(t.inicio) : null, atu:agora, fim:null, cls:orf[vg] || []};
+            delete orf[vg];   // clientes que ficaram sem a viagem (linha apagada à mão) são reaproveitados, não duplicados
             novasV.push(v); o.novas++;
           }
           for (const c of cls) {
-            const k = T(vg + "|" + N(c.cliente), 200); let q = v.cls.find(x => x.k === k);
+            /* mesma viagem + mesmo cliente + mesmo bairro = 1 entrega; aceita a chave antiga (sem bairro) das linhas já gravadas */
+            const k = T(vg + "|" + (c.chave || N(c.cliente)), 200), kVelha = NK(vg + "|" + N(c.cliente));
+            let q = v.cls.find(x => NK(x.k) === NK(k)) || v.cls.find(x => NK(x.k) === kVelha && !v.cls.some(y => y !== x && NK(y.k) === NK(k)));
+            if (q && q.k !== k) { q.k = k; if (q._i != null) await W.por("tClientes", q._i, 0, [k]); }
             const d = {sq:Number(c.seq)||0, cli:T(c.cliente), neg:c.neg || "SEM NEGÓCIO", ger:c.ger || "SEM GERENTE", sup:T(c.supervisor,80), item:T(c.item,20),
               nfs:Number(c.nfs)||0, kg:Math.round((Number(c.peso)||0)*100)/100};
             if (q) { Object.assign(q, d); if (q._i != null) await W.por("tClientes", q._i, 1, [vg, q.sq, q.cli, q.neg, q.ger, q.sup, q.item, q.nfs, q.kg]); }
@@ -365,6 +376,8 @@ const ExcelBackend = (() => {
         await W.fim();
         await anexar(ctx, "tViagens", novasV.map(vLinha), L._inf.tViagens);
         await anexar(ctx, "tClientes", novosC.map(cLinha), L._inf.tClientes);
+        if (dup.length) { try { apagar(ctx, "tClientes", dup, L._inf.tClientes.cnt + novosC.length); await ctx.sync(); o.duplicadosApagados = dup.length; }
+          catch(e) { o.duplicadosApagados = 0; } }   // com filtro ligado na aba o Excel pode recusar; o painel já mostra 1 vez só
         garanteQ(ctx, "tGerentes", L.tGerentes, L._inf.tGerentes, nomesG, bGer.map(r => r[0]));
         garanteQ(ctx, "tNegocios", L.tNegocios, L._inf.tNegocios, nomesN);
         const cfg = cfgDe(L.tConfig);

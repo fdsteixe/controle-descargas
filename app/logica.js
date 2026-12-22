@@ -1,12 +1,21 @@
 /* Lógica pura (sem tela): leitura da base Ravex por item → viagens e clientes */
 const Logica = (() => {
-  const norm = s => String(s ?? "").replace(/ /g," ").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().trim();
+  const norm = s => String(s ?? "").replace(/ /g," ").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/\s+/g," ").trim();
   const MAPA = {viagem:["Identificador","Viagem"], cliente:["Cliente"], nf:["Número NF","NF","Nota fiscal"], item:["Código item","Cd Item"], placa:["Placa"], transp:["Transportadora"],
-    supervisor:["Supervisor"], operador:["Operador"], peso:["Peso líquido","Peso"], inicio:["Início real","Início real da viagem"]};
+    supervisor:["Supervisor"], operador:["Operador"], peso:["Peso líquido","Peso total liquido","Peso total líquido","Peso liquido total","Peso"], inicio:["Início real","Início real da viagem"],
+    bairro:["Bairro","Bairro entrega","Bairro cliente"]};
   function achaCol(heads, alts){ const hn = {}; heads.forEach(h => { const k = norm(h); if (!(k in hn)) hn[k] = h; }); for (const a of alts) if (hn[norm(a)]) return hn[norm(a)]; return null; }
   const nfNum = x => { const n = Number(String(x).replace(/\D/g,"")); return isNaN(n) || String(x).replace(/\D/g,"") === "" ? null : n; };
-  /** data vinda do SheetJS (Date) ou número de série do Excel → ms */
-  const dataMs = x => x instanceof Date ? x.getTime() : (typeof x === "number" && x > 20000 ? (() => { const u = Math.round((x - 25569)*864e5); return u + new Date(u).getTimezoneOffset()*6e4; })() : "");
+  /** número da base: aceita 1270.08, "1270,080", "1.270,080" (CSV/XLS da base Ravex vêm com vírgula decimal) */
+  const num = x => { if (typeof x === "number") return isFinite(x) ? x : 0; let t = String(x ?? "").replace(/[\s\u00A0]/g, ""); if (!t) return 0;
+    if (t.includes(",")) t = t.replace(/\./g, "").replace(",", "."); const n = Number(t); return isNaN(n) ? 0 : n; };
+  /** data vinda do SheetJS (Date), número de série do Excel ou texto "dd/mm/aaaa hh:mm[:ss]" → ms */
+  const dataMs = x => { if (x instanceof Date) return x.getTime();
+    if (typeof x === "number") return x > 20000 ? (() => { const u = Math.round((x - 25569)*864e5); return u + new Date(u).getTimezoneOffset()*6e4; })() : "";
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(String(x ?? "").trim()); if (!m) return "";
+    const a = +m[3] < 100 ? 2000 + +m[3] : +m[3]; return new Date(a, +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)).getTime(); };
+  /** chave da entrega: mesmo cliente + mesmo bairro = 1 entrega (sem acento, espaço duplo ou pontuação) */
+  const chaveCli = (c, b) => { const f = s => norm(s).replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim(); return f(c) + (f(b) ? " | " + f(b) : ""); };
 
   /** linhas = array de objetos {cabeçalho: valor}. Devolve {ts, info, col} */
   function agruparBase(linhas){
@@ -18,10 +27,10 @@ const Logica = (() => {
       let t = T[v];
       if (!t) { t = T[v] = {viagem:v, placa:String(val(l,"placa") ?? "").trim().toUpperCase(), transp:String(val(l,"transp") ?? "").trim(), operador:String(val(l,"operador") ?? "").trim(),
         inicio: dataMs(val(l,"inicio")), nfs:new Set(), nfMin:null, nfMax:null, peso:0, cls:{}, ord:[]}; ordem.push(v); }
-      const nf = String(val(l,"nf") ?? "").trim(), kgv = Number(val(l,"peso")) || 0; t.peso += kgv;
+      const nf = String(val(l,"nf") ?? "").trim(), kgv = num(val(l,"peso")); t.peso += kgv;
       if (nf) { t.nfs.add(nf); const n = nfNum(nf); if (n != null) { if (t.nfMin == null || n < t.nfMin.n) t.nfMin = {n, s:nf}; if (t.nfMax == null || n > t.nfMax.n) t.nfMax = {n, s:nf}; } }
-      const ck = c.toUpperCase(); let q = t.cls[ck];
-      if (!q) { q = t.cls[ck] = {cliente:c, seq:t.ord.length + 1, nfs:new Set(), peso:0, mx:-1, supervisor:"", item:"", pIt:{}, pSup:{}}; t.ord.push(ck); }
+      const br = String(val(l,"bairro") ?? "").replace(/\s+/g," ").trim(), ck = chaveCli(c, br); let q = t.cls[ck];
+      if (!q) { q = t.cls[ck] = {cliente:c.replace(/\s+/g," "), bairro:br, chave:ck, seq:t.ord.length + 1, nfs:new Set(), peso:0, mx:-1, supervisor:"", item:"", pIt:{}, pSup:{}}; t.ord.push(ck); }
       q.peso += kgv; if (nf) q.nfs.add(nf);
       const it = String(val(l,"item") ?? "").trim(), sp = String(val(l,"supervisor") ?? "").trim();
       if (it) q.pIt[it] = (q.pIt[it] || 0) + kgv; if (sp) q.pSup[sp] = (q.pSup[sp] || 0) + kgv;
@@ -29,7 +38,8 @@ const Logica = (() => {
     });
     const ts = ordem.map(v => T[v]).map(t => { if (!t.placa) semPlaca++; return t; }).map(t => ({viagem:t.viagem, placa:t.placa, transp:t.transp, operador:t.operador, inicio:t.inicio,
       nf1: t.nfMin ? t.nfMin.s : "", nf2: t.nfMax ? t.nfMax.s : "", nfs:t.nfs.size, peso:Math.round(t.peso*100)/100,
-      clientes: t.ord.map(k => { const q = t.cls[k]; return {cliente:q.cliente, seq:q.seq, nfs:q.nfs.size, peso:Math.round(q.peso*100)/100, supervisor:q.supervisor, item:q.item, pItens:Object.entries(q.pIt), pSups:Object.entries(q.pSup)}; })}));
+      clientes: t.ord.map(k => { const q = t.cls[k], dois = t.ord.some(o => o !== k && chaveCli(t.cls[o].cliente) === chaveCli(q.cliente));
+        return {cliente: dois && q.bairro ? q.cliente + " (" + q.bairro + ")" : q.cliente, bairro:q.bairro, chave:q.chave, seq:q.seq, nfs:q.nfs.size, peso:Math.round(q.peso*100)/100, supervisor:q.supervisor, item:q.item, pItens:Object.entries(q.pIt), pSups:Object.entries(q.pSup)}; })}));
     return {ts, info:{linhas:linhas.length, semPlaca}, col};
   }
   /** posição do nome achado na lista de sinônimos (0 = nome preferido) */
@@ -55,6 +65,17 @@ const Logica = (() => {
       if (!best || n > best.n || (n === best.n && nota < best.nota)) best = {a, n, nota}; }
     return best && best.a;
   }
-  return {MAPA, achaCol, agruparBase, norm, linhasCadastro, abaBase};
+  /** lê .xlsx, .xls (o "xls" da base Ravex é uma tabela HTML em Windows-1252) e .csv (";" ou ",", UTF-8 ou Windows-1252) */
+  function abrirPlanilha(XLSX, buf){
+    const u = new Uint8Array(buf), bin = (u[0] === 0x50 && u[1] === 0x4B) || (u[0] === 0xD0 && u[1] === 0xCF);
+    if (bin) return XLSX.read(buf, {cellDates:true});
+    let txt; try { txt = new TextDecoder("utf-8", {fatal:true}).decode(u); } catch(e) { txt = new TextDecoder("windows-1252").decode(u); }
+    txt = txt.replace(/^\uFEFF/, "");
+    if (/^\s*</.test(txt)) return XLSX.read(txt, {type:"string", raw:true});
+    const fim = txt.search(/\r?\n/), l1 = fim > 0 ? txt.slice(0, fim) : txt.slice(0, 2000), conta = c => l1.split(c).length;
+    const FS = [";", "\t", ","].sort((a, b) => conta(b) - conta(a))[0];
+    return XLSX.read(txt, {type:"string", raw:true, FS});
+  }
+  return {MAPA, achaCol, agruparBase, abrirPlanilha, norm, num, dataMs, chaveCli, linhasCadastro, abaBase};
 })();
 if (typeof module !== "undefined") module.exports = {Logica};

@@ -283,7 +283,7 @@ function carregaJs(src){ return new Promise((ok, ko) => { const s = document.cre
 function xlsx(){ return XLSXok || (XLSXok = window.XLSX ? Promise.resolve() :
   carregaJs("lib/xlsx.full.min.js").catch(() => carregaJs("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"))
   .catch(() => { XLSXok = null; throw new Error("Não consegui carregar o leitor de Excel. Verifique a internet e tente de novo."); })); }
-async function lerPlanilha(file){ await xlsx(); const wb = XLSX.read(await file.arrayBuffer(), {cellDates:true});
+async function lerPlanilha(file){ await xlsx(); const wb = Logica.abrirPlanilha(XLSX, await file.arrayBuffer());
   return wb.SheetNames.map(n => ({nome:n, linhas: XLSX.utils.sheet_to_json(wb.Sheets[n], {raw:true, defval:""})})); }
 const achaCol = Logica.achaCol;
 
@@ -750,7 +750,7 @@ $("#impArq").onchange = async e => {
     const aba = Logica.abaBase(abas);
     if (!aba) throw new Error("Não encontrei as colunas Identificador e Cliente em nenhuma aba.");
     const G = Logica.agruparBase(aba.linhas), col = G.col; impTs = G.ts; impInfo = G.info; const semPlaca = G.info.semPlaca;
-    const nomes = {viagem:"Identificador", cliente:"Cliente", nf:"Número NF", item:"Código item", placa:"Placa", transp:"Transportadora", supervisor:"Supervisor", operador:"Operador", peso:"Peso líquido", inicio:"Início real"};
+    const nomes = {viagem:"Identificador", cliente:"Cliente", nf:"Número NF", item:"Código item", placa:"Placa", transp:"Transportadora", supervisor:"Supervisor", operador:"Operador", peso:"Peso líquido", inicio:"Início real", bairro:"Bairro"};
     $("#impCols").innerHTML = `<div class="sm" style="font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">Colunas na aba "${esc(aba.nome)}"</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;font-size:13px">${Object.keys(nomes).map(k => `<div>${col[k] ? '<b style="color:#2F9E44">✓</b>' : '<b style="color:#B4362F">✗</b>'} ${nomes[k]}</div>`).join("")}</div>`;
     /* operadores da base: escolhe de quais importar (a escolha fica salva neste computador) */
     const cnt = {}; impTs.forEach(t => { const o = t.operador || "SEM OPERADOR"; cnt[o] = (cnt[o] || 0) + 1; });

@@ -108,7 +108,7 @@ const espera = async (p, re) => { try { await p; } catch(e) { assert.match(e.mes
   }
   passo("valor da diária gravado na tabela tDiarias e atualizado na 2ª edição");
   // reimportação não sobrescreve campos editados
-  const r2 = await B.importarBase(cred, G.ts, G.info); assert.strictEqual(r2.novas, 0); assert.strictEqual(r2.atualizadas, G.ts.length);
+  const r2 = await B.importarBase(cred, G.ts, G.info); assert.strictEqual(r2.novas, 0); assert.strictEqual(r2.clientesNovos, 0, "reimportação duplicou clientes"); assert.strictEqual(r2.atualizadas, G.ts.length);
   D = await B.getData(cred); v = D.viagens.find(x => x.v === vx.v);
   assert.strictEqual(v.pl, "ABC1D23"); assert.strictEqual(v.tr, "Transp Teste"); assert.strictEqual(v.st, "Retido"); assert.ok(v.cls[0].sai && v.cls[1].chg);
   passo("reimportação: 0 novas, horários/placa/transportadora/status editados mantidos");
